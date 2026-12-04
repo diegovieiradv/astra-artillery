@@ -10,6 +10,8 @@
 [![Tests](https://img.shields.io/badge/tests-246%20passing-brightgreen)]()
 [![Vercel](https://img.shields.io/badge/Deploy-Vercel-black)](https://vercel.com/)
 
+**[Jogar no navegador](https://astra-artillery.vercel.app/)** · [Arquitetura do jogo](#arquitetura) · [Testes](#testes)
+
 ---
 
 ## Sobre
