@@ -7,19 +7,15 @@ import styles from './WeatherIndicator.module.css';
 
 interface WeatherIndicatorProps {
   weather?: WeatherType;
-  wind?: number;
 }
 
-export function WeatherIndicator({ weather = 'clear', wind = 0 }: WeatherIndicatorProps) {
+export function WeatherIndicator({ weather = 'clear' }: WeatherIndicatorProps) {
   const [mounted, setMounted] = useState(false);
   const config = getWeatherConfig(weather);
 
   useEffect(() => { setMounted(true); }, []);
 
   if (!mounted) return null;
-
-  const windDir = wind >= 0 ? '→' : '←';
-  const windAbs = Math.abs(wind).toFixed(1);
 
   return (
     <AnimatePresence>
@@ -39,18 +35,6 @@ export function WeatherIndicator({ weather = 'clear', wind = 0 }: WeatherIndicat
           </div>
         </div>
 
-        <div className={styles.windInfo}>
-          <span className={styles.windLabel}>VENTO</span>
-          <span className={styles.windValue} style={{ color: config.color }}>
-            {windDir} {windAbs}
-          </span>
-        </div>
-
-        {config.windModifier !== 1.0 && (
-          <div className={styles.modifier}>
-            <span className={styles.modLabel}>Vento x{config.windModifier}</span>
-          </div>
-        )}
       </motion.div>
     </AnimatePresence>
   );

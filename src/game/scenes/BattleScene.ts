@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { SHOT_HUD_EVENT, type ShotHudSnapshot } from '../presentation/shotHud';
 import { CHARACTERS } from '../characters/registry';
 import { getWorkshopCosmetics } from '../presentation/workshopCosmetics';
 import { CAMPAIGN_SPECIAL_EFFECTS, getCampaignUpgradeBonuses, type CampaignSpecialEffect } from '../data/campaignRewards';
@@ -20,6 +21,7 @@ import { GAME_EVENTS } from '../config/phaser';
 import { getArena, ArenaDef } from '../maps/arenas';
 import { arenaProps, crystalImpulse, CRYSTAL_PUSH_RADIUS, type ArenaProp } from '../maps/arenaProps';
 import { drawArenaProp } from '../presentation/arenaPropArt';
+import { GUIDED_TRAINING_EVENT, guidedFeedback } from '../data/guidedTraining';
 import { trainingScenario, trainingTarget, type ModeRules, type ModeShot } from '../data/offlineModes';
 import { getCampaignPlayerLevelBonus } from '../data/playerLevels';
 import { LEVELS } from '../data/levels';
@@ -126,6 +128,8 @@ export class BattleScene extends Phaser.Scene {
   
   private playerAngle = 45;
   private playerPower = 50;
+  private lastShotPower: number | null = null;
+  private shotHudKey = '';
   private isCharging = false;
   private chargeStartTime = 0;
   private playerProjectileType: ProjectileTypeId = 'normal';
@@ -180,6 +184,8 @@ export class BattleScene extends Phaser.Scene {
     this.cosmeticArt = getWorkshopCosmetics(equippedCosmetics);
     this.modeRules = data.modeRules;
     this.shots = [];
+    this.lastShotPower = null;
+    this.shotHudKey = '';
     this.elapsedMillis = 0;
     this.shop = getCampaignUpgradeBonuses(this.modeRules ? undefined : upgrades);
     if (!this.modeRules && LEVELS.some(level => level.arenaId === data.levelId)) {
@@ -646,48 +652,7 @@ export class BattleScene extends Phaser.Scene {
     this.trajectoryGraphics = this.add.graphics().setDepth(2);
     this.rocketFx = new RocketFx(this);
     this.explosionGraphics = this.add.graphics();
-    
-    this.createHUD();
-  }
 
-  private createHUD(): void {
-    const cam = this.cameras.main;
-    
-    this.add.rectangle(cam.width / 2, cam.height - 60, cam.width, 120, 0x4b2b3b, 0.95).setScrollFactor(0);
-    
-    this.add.text(30, cam.height - 100, `VENTO: ${this.currentWind >= 0 ? '→' : '←'} ${Math.abs(this.currentWind).toFixed(1)}`, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '24px',
-      color: '#f8fafc',
-      fontStyle: 'bold',
-    }).setScrollFactor(0).setName('windText');
-    
-    this.add.text(cam.width - 30, cam.height - 100, `TURNO ${this.turnNumber}`, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '24px',
-      color: '#f8fafc',
-      fontStyle: 'bold',
-    }).setScrollFactor(0).setOrigin(1, 0).setName('turnText');
-    
-    this.add.text(30, cam.height - 60, `ÂNGULO: ${this.playerAngle}°`, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '20px',
-      color: '#f8fafc',
-    }).setScrollFactor(0).setName('angleText');
-    
-    this.add.rectangle(250, cam.height - 60, 200, 24, 0x784950).setScrollFactor(0).setOrigin(0, 0.5);
-    this.add.rectangle(250, cam.height - 60, 200 * (this.playerPower / 100), 24, 0xffca72).setScrollFactor(0).setOrigin(0, 0.5).setName('powerBarFill');
-    this.add.text(250, cam.height - 60, `${this.playerPower}%`, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '16px',
-      color: '#f8fafc',
-    }).setScrollFactor(0).setOrigin(0.5).setName('powerText');
-    
-    this.add.text(cam.width - 250, cam.height - 60, `[ESPACO] Carregar  [SETAS] Mirar  [A/D] Mover  [SHIFT] Habilidade`, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '14px',
-      color: '#94a3b8',
-    }).setScrollFactor(0).setOrigin(1, 0.5);
   }
 
   private playSfx(key: string, config: Phaser.Types.Sound.SoundConfig): void {
@@ -764,7 +729,7 @@ export class BattleScene extends Phaser.Scene {
     this.updateFighterVisual(this.playerVisual, this.player, time, true);
     this.updateFighterVisual(this.rivalVisual, this.cpu, time, false);
     this.updateTrajectoryPreview();
-    this.updateHUD();
+    this.emitShotHud();
     this.updateProjectile(delta);
     this.rocketFx.update(time);
     this.updateDamageNumbers(delta);
@@ -870,6 +835,8 @@ export class BattleScene extends Phaser.Scene {
       minPower: COMBAT_CONFIG.minPower,
     } as any, projectileConfig);
     
+    this.lastShotPower = params.power;
+    this.emitShotHud();
     this.shots.push({ projectile: projectileType, wind: this.currentWind, range: 0, hit: false, precise: false });
     this.launchProjectile(trajectory, 'player', projectileTypeConfig);
     this.emitEvent(GAME_EVENTS.PLAYER_SHOT, { params, trajectory, projectileType });
@@ -960,7 +927,7 @@ export class BattleScene extends Phaser.Scene {
     const shotDamage = playerShot ? this.shop.shotDamage * (1 + (this.activeSpecial.damage ?? 0)) : 1;
     const mitigation = playerShot ? 1 : this.shop.damageTaken * (1 - (this.activeSpecial.shield ?? 0));
     const damage = calculateDamage(
-      training?.id === 'precision_master' && distance > 55 ? Infinity : distance,
+      (training?.id === 'precision_master' || training?.guided) && distance > (training?.guided === 'wind' ? 34 : 55) ? Infinity : distance,
       (profile?.explosionRadius ?? COMBAT_CONFIG.explosionRadius) * shotRadius,
       COMBAT_CONFIG.baseDamage,
       attackerChar.stats.attack,
@@ -1021,6 +988,16 @@ export class BattleScene extends Phaser.Scene {
     this.projectile = undefined;
     this.currentPhase = 'resolving';
     this.emitEvent(GAME_EVENTS.PROJECTILE_IMPACT, { x: impactX, y: impactY, damage, target: target.id });
+    if (training?.guided && shot) {
+      const towardTarget = Math.sign(target.x - attacker.x) || 1;
+      this.emitEvent(GUIDED_TRAINING_EVENT, guidedFeedback(training.guided, {
+        attempt: this.shots.length,
+        hits: this.shots.filter(attempt => attempt.hit).length,
+        hit: shot.hit,
+        pastTarget: towardTarget * (impactX - target.x),
+        angle: this.playerAngle,
+      }));
+    }
     if (target.hp === 0) this.emitEvent(GAME_EVENTS.CHARACTER_KO, { characterId: target.id });
     else if (training && trainingTarget(training, this.shots)) this.endBattle('player');
     
@@ -1147,30 +1124,16 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  private updateHUD(): void {
-    const cam = this.cameras.main;
-    
-    const windText = this.children.getByName('windText') as Phaser.GameObjects.Text;
-    if (windText) {
-      windText.setText(`VENTO: ${this.currentWind >= 0 ? '→' : '←'} ${Math.abs(this.currentWind).toFixed(1)}`);
-    }
-    
-    const turnText = this.children.getByName('turnText') as Phaser.GameObjects.Text;
-    if (turnText) {
-      turnText.setText(`TURNO ${this.turnNumber} - ${this.currentTurn === 'player' ? 'VOCÊ' : 'INIMIGO'}`);
-    }
-    
-    const angleText = this.children.getByName('angleText') as Phaser.GameObjects.Text;
-    if (angleText) {
-      angleText.setText(`ÂNGULO: ${this.playerAngle}°`);
-    }
-    
-    const powerFill = this.children.getByName('powerBarFill') as Phaser.GameObjects.Rectangle;
-    const powerText = this.children.getByName('powerText') as Phaser.GameObjects.Text;
-    if (powerFill && powerText) {
-      powerFill.width = 200 * (this.playerPower / 100);
-      powerText.setText(`${Math.round(this.playerPower)}%`);
-    }
+  private emitShotHud(): void {
+    const snapshot: ShotHudSnapshot = {
+      power: Math.round(this.playerPower), angle: Math.round(this.playerAngle),
+      wind: this.currentWind, lastPower: this.lastShotPower === null ? null : Math.round(this.lastShotPower),
+      turn: this.turnNumber, side: this.currentTurn,
+    };
+    const key = [snapshot.power, snapshot.angle, snapshot.wind, snapshot.lastPower, snapshot.turn, snapshot.side].join('|');
+    if (key === this.shotHudKey) return;
+    this.shotHudKey = key;
+    this.game.events.emit(SHOT_HUD_EVENT, snapshot);
   }
 
   private startTurn(who: 'player' | 'cpu'): void {
@@ -1186,10 +1149,11 @@ export class BattleScene extends Phaser.Scene {
     } else {
       this.movementOrigin = this.playerEntity.x;
       this.playerEntity.abilityCooldown = Math.max(0, this.playerEntity.abilityCooldown - 1);
-      this.playerPower = 50;
+      this.playerPower = this.modeRules?.training?.guided ? 20 : 50;
       this.playerAngle = this.playerEntity.facing === 'right' ? 45 : 135;
     }
     
+    this.emitShotHud();
     this.turnTimer = this.time.delayedCall(this.config.turnTimeLimit, () => this.forceEndTurn());
   }
 

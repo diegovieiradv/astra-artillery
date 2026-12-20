@@ -59,7 +59,12 @@ for (const device of screens) {
       const stage = page.getByRole('button', { name: /^Nível 1:/ });
       await expect(stage).toBeInViewport({ ratio: 1 });
       await noPageScroll(page);
-      await tapOrClick(stage);
+      const card = page.getByRole('region', { name: 'Ficha da fase' });
+      await expect(card).toContainText('Derrotar o rival');
+      await expect(card).toContainText('150 Créditos Astra');
+      const entry = card.getByRole('button', { name: 'Entrar na fase' });
+      await expect(entry).toBeInViewport({ ratio: 1 });
+      await tapOrClick(entry);
       await tapOrClick(page.getByRole('button', { name: 'Pular diálogo' }));
       const arena = page.getByRole('application', { name: 'Area de jogo' });
       await expect(arena).toHaveAttribute('data-battle-ready', 'true', { timeout: 45_000 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { campaignVictory } from '@/game/data/campaignRewards';
 import { LEVELS, REGION_ORDER, type LevelConfig, type RegionId } from '@/game/data/levels';
 import { getCampaignEnemy } from '@/game/characters/campaignEnemies';
 import { battleArtPath } from '@/game/characters/battleArt';
@@ -50,6 +51,9 @@ export default function WorldMapClient({ unlockedLevels, completedLevels, onStar
   const featured = regionalLevels.find((level) => level.id === previewId) ??
     regionalLevels.find((level) => isUnlocked(level) && !completedLevels[level.arenaId]) ??
     regionalLevels[0];
+  const featuredUnlocked = isUnlocked(featured);
+  const firstClear = !completedLevels[featured.arenaId];
+  const reward = campaignVictory(featured.arenaId, firstClear);
   const fieldEnemy = featured.bossConfig
     ? { id: featured.bossConfig.characterId, name: featured.bossConfig.name }
     : getCampaignEnemy(featured.arenaId);
@@ -80,9 +84,10 @@ export default function WorldMapClient({ unlockedLevels, completedLevels, onStar
         aria-label={`Nível ${level.id}: ${level.name} (${status})`}
         title={`${level.name} · ${status}`}
         disabled={!unlocked}
+        aria-pressed={trail ? undefined : featured.id === level.id}
         onFocus={() => preview(level)}
         onMouseEnter={() => preview(level)}
-        onClick={() => onStartBattle(level)}>
+        onClick={() => trail ? onStartBattle(level) : preview(level)}>
         {level.isBoss && <span aria-hidden="true">★ </span>}{level.id}
       </button>
     );
@@ -125,13 +130,22 @@ export default function WorldMapClient({ unlockedLevels, completedLevels, onStar
         <div className={styles.phaseList} role="group" aria-label={`Fases: ${region.name}`}>
           {regionalLevels.map((level) => stageButton(level, false))}
         </div>
-        <div className={styles.fieldCard}>
+        <section className={styles.fieldCard} aria-label="Ficha da fase">
           <span className={styles.fieldGlyph} style={{ backgroundColor: region.color }} aria-hidden="true">{fieldEnemy ? <img className={styles.fieldEnemy} src={`/${battleArtPath(fieldEnemy.id)}`} alt="" /> : region.glyph}</span>
           <div className={styles.fieldBody}>
             <p className={styles.fieldRegion}>{region.name} <span>· {regionalLevels.filter(isUnlocked).length} de {regionalLevels.length} disponíveis</span></p>
-            <p className={styles.fieldStage}><strong>{featured.name}</strong> <span>{fieldEnemy ? `· ${fieldEnemy.name} ` : ''}· {DIFFICULTY[featured.difficulty]} · {completedLevels[featured.arenaId] ? 'Concluída' : isUnlocked(featured) ? 'Pronta para jogar' : 'Bloqueada'}</span></p>
+            <p className={styles.fieldStage}><strong>{featured.name}</strong> <span>{fieldEnemy ? `· ${fieldEnemy.name} ` : ''}· {DIFFICULTY[featured.difficulty]} · {firstClear ? (featuredUnlocked ? 'Pronta para jogar' : 'Bloqueada') : 'Concluída'}</span></p>
           </div>
-        </div>
+          <div className={styles.fieldDetails}>
+            <p><strong>Objetivo:</strong> {featured.isBoss ? 'Derrotar o chefe' : 'Derrotar o rival'}</p>
+            {reward && <p><strong>Vitória:</strong> {reward.credits.toLocaleString('pt-BR')} Créditos Astra
+              {reward.firstClearBonus > 0 && <small> (inclui bônus da primeira vitória)</small>}</p>}
+          </div>
+          <button type="button" className={styles.enter} disabled={!featuredUnlocked}
+            onClick={() => featuredUnlocked && onStartBattle(featured)}>
+            {featuredUnlocked ? 'Entrar na fase' : 'Fase bloqueada'}
+          </button>
+        </section>
         <p className={styles.legend}><span>◆ Disponível</span><span>★ Chefe</span><span>◌ Bloqueada</span></p>
       </aside>
     </div>

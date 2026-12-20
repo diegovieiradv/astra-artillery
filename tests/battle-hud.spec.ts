@@ -171,3 +171,45 @@ test('campanha mostra o adversário original da primeira fase, o retrato do chef
     }
   }
 });
+
+test('painel da mira no celular atualiza ângulo e força e marca somente o último disparo', async ({ browser, baseURL }) => {
+  test.setTimeout(110_000);
+  const context = await browser.newContext({
+    baseURL, viewport: { width: 568, height: 320 }, isMobile: true, hasTouch: true,
+    serviceWorkers: 'block', reducedMotion: 'reduce',
+  });
+  try {
+    const page = await context.newPage();
+    await seedBattle(page);
+    await page.goto('/game');
+    const panel = page.getByRole('region', { name: 'Painel de disparo' });
+    await expect(page.getByRole("application", { name: "Area de jogo" })).toHaveAttribute("data-battle-ready", "true", { timeout: 50_000 });
+    await expect(panel).toBeVisible({ timeout: 55_000 });
+    await expect(panel.getByText('Vento', { exact: true })).toHaveCount(1);
+    await expect(page.getByTestId('arena-weather-row').getByText('Vento', { exact: true })).toHaveCount(0);
+    await expect(panel.getByTestId('last-shot-power')).toHaveText('—');
+    const angle = await panel.getByTestId('shot-angle').innerText();
+    await page.keyboard.down('ArrowUp');
+    await expect(panel.getByTestId('shot-angle')).not.toHaveText(angle);
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.down('Space');
+    await expect.poll(async () => parseInt(await panel.getByTestId('shot-power').innerText(), 10)).toBeGreaterThan(50);
+    const controls = page.getByRole('group', { name: 'Controles do jogo' });
+    const left = await controls.getByRole('button', { name: 'Mover para direita' }).boundingBox();
+    const right = await controls.getByRole('button', { name: 'Aumentar ângulo' }).boundingBox();
+    const aim = await panel.boundingBox();
+    expect(left && right && aim).toBeTruthy();
+    if (left && right && aim) {
+      expect(aim.x).toBeGreaterThanOrEqual(left.x + left.width);
+      expect(aim.x + aim.width).toBeLessThanOrEqual(right.x);
+    }
+    await page.keyboard.up('Space');
+    await expect(panel.getByTestId('last-shot-power')).not.toHaveText('—');
+    const firedPower = await panel.getByTestId('last-shot-power').innerText();
+    await expect(panel.getByTestId('shot-power')).toHaveText(firedPower);
+    await expect(panel.getByText(/Turno .* Rival/)).toBeVisible({ timeout: 20_000 });
+    await expect(panel.getByTestId('last-shot-power')).toHaveText(firedPower);
+  } finally {
+    await context.close();
+  }
+});

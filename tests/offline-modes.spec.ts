@@ -43,7 +43,7 @@ test('sandbox carrega vento extremo à esquerda, projétil e opções escolhidas
   await page.getByRole('button', { name: 'Iniciar Sandbox' }).click();
   await expect(page).toHaveURL(/mode=sandbox/, { timeout: 25_000 });
   await arenaReady(page);
-  await expect(page.getByTestId('arena-weather-row')).toContainText('← 5.0');
+  await expect(page.getByRole('region', { name: 'Painel de disparo' })).toContainText('← 5,0');
   const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem('astra-mode-battle')!));
   expect(saved.mode).toEqual({ kind: 'sandbox', wind: -5, projectile: 'bounce_shot', trajectory: false });
 });

@@ -1,3 +1,5 @@
+import { GUIDED_TRAINING, type GuidedSkill } from './guidedTraining';
+
 export interface TrainingModeConfig {
   id: string;
   name: string;
@@ -5,6 +7,7 @@ export interface TrainingModeConfig {
   category: 'angle' | 'power' | 'wind' | 'projectile' | 'combined';
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   duration: number;
+  guided?: GuidedSkill;
   objectives: TrainingObjective[];
   rewards: TrainingReward[];
   unlockRequirement?: {
@@ -66,6 +69,15 @@ export function createDefaultTrainingState(): TrainingState {
 }
 
 export const TRAINING_MODES: TrainingModeConfig[] = [
+  ...([
+    ['angle', 'Primeiro arco', 'Acerte o alvo mudando a inclinação do disparo.'],
+    ['power', 'Perto e longe', 'Acerte um alvo próximo e outro distante variando a carga.'],
+    ['wind', 'Vento de dois lados', 'Acerte uma vez com o vento em cada sentido.'],
+  ] as const).map(([guided, name, description]): TrainingModeConfig => ({
+    id: `guided_${guided}`, name, description, category: guided, guided, difficulty: 'beginner', duration: 2,
+    objectives: [{ id: `guided_${guided}_goal`, description, target: GUIDED_TRAINING[guided].hits, unit: 'hits', optional: false }],
+    rewards: [{ type: 'xp', value: 20 }],
+  })),
   {
     id: 'angle_basics',
     name: 'Angulo Basico',

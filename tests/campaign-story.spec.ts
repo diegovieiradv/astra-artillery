@@ -7,7 +7,7 @@ test('intro on the campaign path can be read, skipped and does not repeat', asyn
   await page.getByRole('link', { name: 'Jogar' }).click();
   await page.getByRole('option', { name: 'Personagem Luna' }).click();
   await page.getByRole('button', { name: 'Confirmar herói' }).click();
-  const first = page.getByRole('button', { name: /^Nível 1:/ });
+  const first = page.getByRole('region', { name: 'Ficha da fase' }).getByRole('button', { name: 'Entrar na fase' });
   await first.click();
   const dialogue = page.getByRole('dialog', { name: 'Quando o céu rachou' });
   await expect(dialogue).toBeVisible();

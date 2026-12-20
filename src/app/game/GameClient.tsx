@@ -21,12 +21,15 @@ import { BATTLE_HEALTH_EVENT, type BattleEndEvent, type BattleHealthSnapshot } f
 import { getArena } from '@/game/maps/arenas';
 import { ArenaAmbience } from '@/components/game/ArenaAmbience';
 import { arenaArtworkUrl } from '@/game/presentation/arenaArtwork';
-import { GAME_EVENTS } from '@/game/config/phaser';
+import { SHOT_HUD_EVENT, type ShotHudSnapshot } from '@/game/presentation/shotHud';
+import { ShotPanel } from '@/components/game/ShotPanel';
 import { dailyFor, DAILY_REWARD, fulfillsDaily, getTournament, advanceTournament, saveTournament,
   loadModeBattle, modeRules, MODE_RETURN, MODE_TITLES } from '@/game/data/offlineModes';
 import { getXpReward } from '@/game/data/playerLevels';
 import { getMasteryXpReward } from '@/game/data/characterMastery';
 import { getTrainingMode } from '@/game/data/trainingMode';
+import { GUIDED_TRAINING_EVENT, type GuidedFeedback } from '@/game/data/guidedTraining';
+import { GuidedPractice } from '@/components/game/GuidedPractice';
 import { earnMedal } from '@/game/data/ranking';
 import { getRandomWeather } from '@/game/data/weather';
 import { audioManager, vibrationManager } from '@/utils/audio';
@@ -169,8 +172,10 @@ export default function GameClient() {
   const levelId = modeBattle?.levelId ?? battle.levelId;
   const campaignOpponent = modeKind ? undefined : getCampaignEnemy(levelId);
   const difficulty = modeBattle?.difficulty ?? battle.difficulty;
+  const guidedExercise = mode?.kind === 'training' ? getTrainingMode(mode.exercise) : undefined;
+  const [guidedAttempt, setGuidedAttempt] = useState<GuidedFeedback>();
   const [modeNote, setModeNote] = useState<string>();
-  const [wind, setWind] = useState(0);
+  const [shotHud, setShotHud] = useState<ShotHudSnapshot>();
   const { settings, completeCampaignBattle } = useGameStore();
   const handledResults = useRef(new Set<string>());
   const [creditsEarned, setCreditsEarned] = useState(0);
@@ -316,8 +321,8 @@ export default function GameClient() {
     };
     game.events.once('battle-ready', onBattleReady);
     game.events.on(BATTLE_HEALTH_EVENT, setBattleHealth);
-    const onWind = (event: { wind: number }) => setWind(event.wind);
-    game.events.on(GAME_EVENTS.WIND_CHANGE, onWind);
+    game.events.on(SHOT_HUD_EVENT, setShotHud);
+    game.events.on(GUIDED_TRAINING_EVENT, setGuidedAttempt);
 
     const onPauseToggle = (data: { paused: boolean }) => {
       setIsPaused(data.paused);
@@ -334,7 +339,8 @@ export default function GameClient() {
     return () => {
       game.events.off('battle-ready', onBattleReady);
       game.events.off(BATTLE_HEALTH_EVENT, setBattleHealth);
-      game.events.off(GAME_EVENTS.WIND_CHANGE, onWind);
+      game.events.off(SHOT_HUD_EVENT, setShotHud);
+      game.events.off(GUIDED_TRAINING_EVENT, setGuidedAttempt);
       game.events.off('pause-toggle', onPauseToggle);
     };
   }, [isReady, game, startBattle]);
@@ -524,7 +530,7 @@ export default function GameClient() {
         
         <div className={styles.gameTopHud}>
           <div className={styles.hudOverlay} data-testid="arena-weather-row">
-          {!photoMode && <WeatherIndicator weather={currentWeather} wind={wind} />}
+          {!photoMode && <WeatherIndicator weather={currentWeather} />}
           {arenaVisible && <PhotoMode active={photoMode} onToggle={togglePhoto} />}
           <button
             className={styles.fullscreenBtn}
@@ -550,6 +556,9 @@ export default function GameClient() {
           </div>
         </div>
 
+        {arenaVisible && !photoMode && !result && shotHud && <ShotPanel shot={shotHud} />}
+        {arenaVisible && !photoMode && !result && guidedExercise?.guided &&
+          <GuidedPractice skill={guidedExercise.guided} title={guidedExercise.name} feedback={guidedAttempt} />}
         {/* Keep the controls inside the playable stage, above the canvas. */}
         {!photoMode && <MobileControls
           disabled={Boolean(result) || (!mode && battleResult !== 'playing')}

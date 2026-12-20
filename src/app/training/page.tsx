@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { CHARACTERS } from '@/game/characters/registry';
 import { saveModeBattle } from '@/game/data/offlineModes';
 import { useGameStore } from '@/stores/gameStore';
+import { GUIDED_TRAINING } from '@/game/data/guidedTraining';
 import { TRAINING_MODES, type TrainingModeConfig } from '@/game/data/trainingMode';
 import styles from './page.module.css';
 
@@ -58,6 +59,7 @@ function ModeDetails({ mode, close }: { mode: TrainingModeConfig; close: () => v
       <p className={styles.dialogKicker}>Ficha de treinamento</p>
       <h2 id="training-mode-title">{mode.name}</h2>
       <p>{mode.description}</p>
+      {mode.guided && <p className={styles.integration}>{GUIDED_TRAINING[mode.guided].instruction}</p>}
       <section>
         <h3>Objetivos</h3>
         <ul className={styles.objectives}>
@@ -125,7 +127,7 @@ export default function TrainingPage() {
                       aria-label={`${mode.name} - ${unlocked ? (complete ? 'Concluído' : 'Disponível') : 'Bloqueado'}`}>
                       <span className={styles.cardHeader}>
                         <span className={styles.icon} aria-hidden="true">{CATEGORIES[mode.category].icon}</span>
-                        <span className={styles.difficulty} data-difficulty={mode.difficulty}>{DIFFICULTIES[mode.difficulty]}</span>
+                        <span className={styles.difficulty} data-difficulty={mode.difficulty}>{mode.guided ? 'Treino guiado' : DIFFICULTIES[mode.difficulty]}</span>
                       </span>
                       <strong>{mode.name}</strong>
                       <span className={styles.description}>{mode.description}</span>
