@@ -1,5 +1,5 @@
 .entrance {
-  position: absolute; z-index: 25; top: clamp(105px, 14vh, 124px); left: clamp(9px, 4vw, 48px);
+  position: relative; justify-self: start; margin-inline-start: clamp(0px, 2.1vw, 24px);
   display: grid; grid-template-columns: 53px 1fr; align-items: center; gap: 11px;
   max-width: min(375px, calc(100% - 18px)); padding: 8px 13px 8px 8px;
   color: var(--astra-ink); background: var(--astra-paper); border: 2px solid var(--astra-ink);
@@ -33,9 +33,9 @@
 @keyframes dusk { from { opacity: 0; transform: perspective(230px) rotateY(-44deg); } to { transform: none; } }
 .entrance[data-reduce-motion='true'] { animation: none; }
 @media (prefers-reduced-motion: reduce) { .entrance { animation: none; } }
-@media (max-height: 480px) { .entrance { top: 85px; } .portrait { height: 52px; } }
+@media (max-height: 480px) { .entrance { margin-inline: 2px; } .portrait { height: 52px; } }
 
-.entrance[data-side='enemy'], .entrance[data-side='boss'] { left: auto; right: clamp(9px, 4vw, 48px); }
+.entrance[data-side='enemy'], .entrance[data-side='boss'] { justify-self: end; margin-inline-start: 0; margin-inline-end: clamp(0px, 2.1vw, 24px); }
 .entrance[data-side='boss'] { border-width: 3px; }
 .portrait b { display: grid; height: 100%; place-items: center; font-size: 2rem; color: #3c2432; }
 .entrance[data-effect='vine'] { animation-name: vine; }

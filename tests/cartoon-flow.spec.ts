@@ -96,7 +96,7 @@ test('Jogar fica entre o slogan e a faixa de heróis em todos os formatos', asyn
 test('Arte danificada não impede o início da batalha', async ({ page }) => {
   test.setTimeout(120000);
   await configureCanvasBrowser(page);
-  await page.route(/\/maps\/arena_1_bg\.svg\?art=4$/, route =>
+  await page.route(/\/maps\/arena_1_bg\.svg\?art=5$/, route =>
     route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg><bad xml></svg>' }));
   await page.goto('/');
   await page.getByRole('link', { name: 'Jogar' }).click();

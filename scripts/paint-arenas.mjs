@@ -2,6 +2,7 @@
 // Platforms live in Phaser; the backdrop never paints a false collision surface.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ARENAS } from '../src/game/maps/arenas.ts';
+import { paintDiorama } from './arena-dioramas.mjs';
 
 const designs = {
   green_valley:  ['#4d91c6','#ffe3a1','#fff0b5','#8dbca2','#416d80','#345f5a','#557541','#d2aa65','orchard'],
@@ -168,6 +169,7 @@ function paint(arena, region, serial) {
     const x = n*47 + rnd(-10,9), y = ground+rnd(17,26), h = rnd(3,15);
     return `<path d="M${x-7},${y+2}q2,-${h} 7,-${h}l1,${h}q3,-${h+3} 8,-${h-1}l-4,${h+1}Z" fill="${n%3 ? near : light}" opacity="${n%3 ? '.48' : '.31'}"/>`;
   }).join('');
+  const diorama = paintDiorama(region, variant, ground, rnd);
   const sceneProps = boss
     ? landmark(145,ground,1.48)+landmark(1739,ground,1.57)
     : Array.from({length:5},(_,i)=>landmark(80+i*438+rnd(-42,43),ground+rnd(-40,24),rnd(62,107)/100)).join('');
@@ -195,11 +197,11 @@ ${clouds}
 <path d="${ridges(967,134)}" fill="${near}" opacity=".78"/>
 <g opacity="${boss?.58:.49}">${sceneProps}</g>
 ${sparks}
+${diorama.distanceShore}
+${diorama.rear}
 <rect width="1920" height="1080" fill="url(#edge-shade)"/>
 <rect data-solid-ground="true" y="${ground}" width="1920" height="${1080-ground}" fill="url(#world-edge)"/>
-<path d="M0,${ground+2}H1920" stroke="${light}" stroke-width="4" opacity=".7"/>
-<path d="M0,${ground+11}H1920" stroke="${trim}" stroke-width="10"/>
-<path d="M0,${ground+31}Q195,${ground+10} 360,${ground+32}T780,${ground+31}T1200,${ground+32}T1640,${ground+33}T1920,${ground+32}" fill="none" stroke="${near}" stroke-width="10" opacity=".65"/>
+${diorama.strata}
 ${grassTufts}
 ${pebbles}
 </svg>\n`;

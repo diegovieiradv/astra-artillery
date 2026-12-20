@@ -112,6 +112,7 @@ export interface LevelData {
 }
 
 export interface BattleEndEvent {
+  battleId: string;
   winner: 'player' | 'cpu' | 'draw';
   turnsPlayed: number;
   playerDamageDealt: number;

@@ -1,80 +1,54 @@
 'use client';
 
-import React from 'react';
-import { motion } from 'framer-motion';
 import { COSMETIC_SLOTS, COSMETICS_DATA } from './constants';
+import { WorkshopIcon, CosmeticMark } from './WorkshopIcon';
+import styles from './page.module.css';
 
 interface CosmeticsPanelProps {
+  balance: number;
   onCosmeticClick: (id: string) => void;
   isUnlocked: (id: string) => boolean;
   isEquipped: (id: string) => boolean;
 }
 
-export function CosmeticsPanel({ 
-  onCosmeticClick, 
-  isUnlocked, 
-  isEquipped 
-}: CosmeticsPanelProps) {
-  const rarityColors: Record<string, string> = {
-    common: '#64748b',
-    rare: '#60a5fa',
-    epic: '#a78bfa',
-    legendary: '#fbbf24',
-  };
+const rarityLabel: Record<string, string> = { common: 'Comum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário' } as const;
 
+export function CosmeticsPanel({ balance, onCosmeticClick, isUnlocked, isEquipped }: CosmeticsPanelProps) {
   return (
-    <div className="cosmeticsPanel">
-      <div className="cosmeticSlots">
-        {COSMETIC_SLOTS.map((slot, index) => {
-          const slotCosmetics = COSMETICS_DATA.filter(c => c.slot === slot.id);
-          return (
-            <motion.div 
-              key={slot.id}
-              className="cosmeticSlot"
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: index * 0.08 }}
-            >
-              <h3 className="slotTitle">
-                <span className="slotIcon">{slot.icon}</span>
-                {slot.label}
-              </h3>
-              <div className="cosmeticGrid">
-                {slotCosmetics.map((cosmetic) => {
-                  const unlocked = isUnlocked(cosmetic.id);
-                  const equipped = isEquipped(cosmetic.id);
-                  return (
-                    <button
-                      key={cosmetic.id}
-                      className={`cosmeticCard ${equipped ? 'equipped' : ''} ${!unlocked ? 'locked' : ''}`}
-                      onClick={() => onCosmeticClick(cosmetic.id)}
-                      disabled={!unlocked && cosmetic.cost === 0}
-                      style={{ borderColor: rarityColors[cosmetic.rarity] }}
-                    >
-                      <span className="cosmeticPreview">{cosmetic.preview}</span>
-                      <span className="cosmeticName">{cosmetic.name}</span>
-                      <span className={`cosmeticRarity rarity-${cosmetic.rarity}`}>
-                        {cosmetic.rarity.charAt(0).toUpperCase() + cosmetic.rarity.slice(1)}
-                      </span>
-                      {!unlocked && cosmetic.cost > 0 && (
-                        <span className="cosmeticCost">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10" />
-                            <path d="M12 6v6l4 2" />
-                          </svg>
-                          {cosmetic.cost}
-                        </span>
+    <article className={styles.cosmeticsPanel}>
+      <p className={styles.eyebrow}>Coleção da oficina</p>
+      <h2>Cosméticos</h2>
+      <p className={styles.description}>Mudam o visual, sem alterar os atributos de combate.</p>
+      {COSMETIC_SLOTS.map((slot) => {
+        const items = COSMETICS_DATA.filter((item) => item.slot === slot.id);
+        if (!items.length) return null;
+        return (
+          <section key={slot.id} className={styles.cosmeticSlot}>
+            <h3>{slot.id === 'skin' ? 'Trajes' : slot.label}</h3>
+            <div className={styles.cosmeticGrid}>
+              {items.map((item) => {
+                const owned = isUnlocked(item.id);
+                const equipped = isEquipped(item.id);
+                const canBuy = balance >= item.cost;
+                return (
+                  <button key={item.id} className={styles.cosmeticCard} data-rarity={item.rarity}
+                    aria-pressed={equipped} disabled={!owned && !canBuy}
+                    onClick={() => onCosmeticClick(item.id)}>
+                    <span className={styles.cosmeticPreview} aria-hidden="true"><CosmeticMark id={item.id} slot={item.slot} /></span>
+                    <strong>{item.name}</strong>
+                    <small>{rarityLabel[item.rarity] ?? item.rarity}</small>
+                    <span className={styles.cosmeticAction}>
+                      {equipped ? 'Equipado · Remover' : owned ? 'Equipar' : item.cost === 0 ? 'Grátis' : (
+                        <><WorkshopIcon kind="coin" /> {item.cost.toLocaleString('pt-BR')}{!canBuy && ' · Sem saldo'}</>
                       )}
-                      {equipped && <span className="equippedBadge">EQUIPADO</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </motion.div>
-          );
-        })}
-      </div>
-      <p className="cosmeticsHint">Cosméticos não afetam atributos de combate. Apenas aparência visual.</p>
-    </div>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+    </article>
   );
 }

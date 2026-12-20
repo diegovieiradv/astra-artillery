@@ -1,8 +1,8 @@
 .hud {
-  position: absolute;
-  z-index: 17;
-  top: clamp(50px, 6.4dvh, 64px);
-  inset-inline: max(9px, 3vw);
+  width: 100%;
+  min-width: 0;
+  padding-inline: clamp(0px, 2.1vw, 24px);
+  box-sizing: border-box;
   display: flex;
   justify-content: space-between;
   gap: min(1.5vw, 18px);
@@ -31,7 +31,7 @@
 }
 .badge[data-low='true'] .fill { background: linear-gradient(#ffc39b 0 22%, #ee7855 23% 55%, #c94643 57% 100%); }
 @media (max-height: 520px) {
-  .hud { top: 46px; inset-inline: max(8px, 2vw); }
+  .hud { padding-inline: 2px; }
   .badge { width: min(188px, 45%); padding: .12rem .34rem .18rem; }
   .name svg { width: 15px; height: 15px; }
 }

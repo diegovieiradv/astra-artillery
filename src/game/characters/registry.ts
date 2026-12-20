@@ -11,7 +11,7 @@ const createAbility = (
 const kaiAbility = createAbility(
   'focused_shot',
   'Tiro Focado',
-  'Próximo disparo tem +25% precisão e ignora 50% da defesa do alvo',
+  'O próximo disparo causa 25% a mais de dano.',
   3,
   (ctx): AbilityResult => ({
     success: true,
@@ -25,7 +25,7 @@ const kaiAbility = createAbility(
 const lunaAbility = createAbility(
   'eagle_eye',
   'Olho de Águia',
-  'Revela a trajetória exata do próximo tiro do inimigo e ganha +30% precisão',
+  'O próximo disparo ganha 35% de raio de impacto.',
   2,
   (ctx): AbilityResult => ({
     success: true,
@@ -39,7 +39,7 @@ const lunaAbility = createAbility(
 const boltAbility = createAbility(
   'heavy_impact',
   'Impacto Pesado',
-  'Próximo disparo causa +50% dano e aumenta raio de explosão em 30%',
+  'O próximo disparo ganha 40% de dano e 25% de raio de impacto.',
   4,
   (ctx): AbilityResult => ({
     success: true,
@@ -53,7 +53,7 @@ const boltAbility = createAbility(
 const novaAbility = createAbility(
   'barrier_field',
   'Campo de Barreira',
-  'Cria uma barreira que absorve até 40% do dano do próximo ataque inimigo',
+  'A barreira reduz em 40% o dano do próximo impacto inimigo.',
   3,
   (ctx): AbilityResult => ({
     success: true,
@@ -66,7 +66,7 @@ const novaAbility = createAbility(
 const zephyrAbility = createAbility(
   'wind_step',
   'Passo do Vento',
-  'Ganha movimento extra neste turno e +40% chance de esquiva no próximo ataque inimigo',
+  'Ganha 80 de alcance neste turno e reduz em 20% o dano do próximo impacto inimigo.',
   2,
   (ctx): AbilityResult => ({
     success: true,
@@ -80,7 +80,7 @@ const zephyrAbility = createAbility(
 const tornAbility = createAbility(
   'chain_detonation',
   'Detonação Sombria',
-  'Próximo disparo cria 3 explosões menores em sequência ao longo da trajetória',
+  'O próximo disparo ganha 45% de raio de impacto.',
   4,
   (ctx): AbilityResult => ({
     success: true,
@@ -94,7 +94,7 @@ const tornAbility = createAbility(
 const pyraAbility = createAbility(
   'frozen_shell',
   'Explosão Estelar',
-  'Ganha imunidade a dano e reflete 50% do dano recebido no próximo ataque inimigo',
+  'Reduz em 55% o dano do próximo impacto inimigo.',
   4,
   (ctx): AbilityResult => ({
     success: true,
@@ -108,7 +108,7 @@ const pyraAbility = createAbility(
 const miraAbility = createAbility(
   'gale_force',
   'Tiro Arcano',
-  'Altera o vento para o valor oposto no próximo turno e ganha +25% precisão',
+  'Inverte o vento imediatamente; o próximo disparo ganha 20% de raio de impacto.',
   3,
   (ctx): AbilityResult => ({
     success: true,
@@ -122,7 +122,7 @@ const miraAbility = createAbility(
 const rookAbility = createAbility(
   'burst_barrage',
   'Barragem Pesada',
-  'Dispara 3 projéteis em leque cobrindo ampla área, cada um com 60% do dano base',
+  'O próximo disparo ganha 30% de raio de impacto e 25% de dano.',
   4,
   (ctx): AbilityResult => ({
     success: true,
@@ -136,7 +136,7 @@ const rookAbility = createAbility(
 const draxAbility = createAbility(
   'field_manipulation',
   'Fúria Cósmica',
-  'Aplica debuff de -30% ataque e -20% mobilidade no inimigo por 2 turnos',
+  'Aumenta o dano do próximo disparo em 15% e reduz em 30% o dano do próximo impacto inimigo.',
   3,
   (ctx): AbilityResult => ({
     success: true,

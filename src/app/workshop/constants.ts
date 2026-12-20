@@ -1,10 +1,12 @@
-export const UPGRADE_CATEGORIES = [
-  { id: 'cannon', label: 'Canhão', icon: '🔫', color: '#f87171', description: 'Poder, Velocidade, Raio, Precisão' },
-  { id: 'armor', label: 'Armadura', icon: '🛡️', color: '#34d399', description: 'Vida, Defesa, Resistência' },
-  { id: 'mobility', label: 'Mobilidade', icon: '👟', color: '#60a5fa', description: 'Distância, Velocidade de Carga' },
-  { id: 'special', label: 'Especial', icon: '✨', color: '#a78bfa', description: 'Recarga, Eficiência, Potência' },
-  { id: 'cosmetics', label: 'Cosméticos', icon: '🎨', color: '#fbbf24', description: 'Skins, Trilhas, Explosões' },
-] as const;
+export const UPGRADE_CATEGORIES = {
+  cannon: { label: 'Canhão', tag: 'Artilharia', description: 'Direcione a força da oficina para seus disparos.' },
+  armor: { label: 'Armadura', tag: 'Proteção', description: 'Prepare seu herói para resistir aos impactos da arena.' },
+  mobility: { label: 'Mobilidade', tag: 'Engrenagens', description: 'Melhore o deslocamento e a preparação para atacar.' },
+  special: { label: 'Especial', tag: 'Cristais', description: 'Reforce as habilidades especiais do seu herói.' },
+} as const;
+
+export type UpgradeCategory = keyof typeof UPGRADE_CATEGORIES;
+export type TabId = UpgradeCategory | 'cosmetics';
 
 export const COSMETIC_SLOTS = [
   { id: 'skin', label: 'Skin', icon: '👤' },

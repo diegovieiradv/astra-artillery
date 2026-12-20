@@ -31,6 +31,7 @@ type ResultsPosterProps = {
   turns: number;
   damageDealt: number;
   damageTaken: number;
+  creditsEarned?: number;
   opponent: string;
   stageNumber?: number;
   stageName: string;
@@ -43,7 +44,7 @@ type ResultsPosterProps = {
 };
 
 export function BattleResultsPoster({
-  winner, turns, damageDealt, damageTaken, opponent, stageNumber, stageName, finalStage,
+  winner, turns, damageDealt, damageTaken, creditsEarned = 0, opponent, stageNumber, stageName, finalStage,
   backdrop, reduceMotion, headingRef, onMap, onCharacters,
 }: ResultsPosterProps) {
   const heading = useId();
@@ -114,6 +115,7 @@ export function BattleResultsPoster({
               {publishedWin ? `Você derrotou ${opponent} em ${turns} ${turns === 1 ? 'turno' : 'turnos'}!`
                 : draw ? 'A partida terminou empatada.' : `${opponent} foi mais forte desta vez.`}
             </p>
+            {publishedWin && creditsEarned > 0 && <p>+{creditsEarned.toLocaleString('pt-BR')} créditos Astra</p>}
             <dl className={styles.stats}>
               {stats.map(([label, value, icon]) => (
                 <div className={styles.stat} key={label}>
@@ -140,7 +142,9 @@ export function BattleResultsPoster({
 export default function GameClient() {
   const router = useRouter();
   const { playerCharacter, cpuCharacter, levelId, difficulty, battleResult, setBattleResult, resetBattle, setBattleConfig } = useBattleStore();
-  const { settings, unlockLevel, completeLevel } = useGameStore();
+  const { settings, completeCampaignBattle } = useGameStore();
+  const handledResults = useRef(new Set<string>());
+  const [creditsEarned, setCreditsEarned] = useState(0);
   
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<HTMLDivElement>(null);
@@ -178,6 +182,8 @@ export default function GameClient() {
   const { isReady, status, progress, error, startBattle, destroyGame, setMobileInput, pauseGame, resumeGame, game } = usePhaserGame({
     containerRef: engineRef,
     onBattleEnd: (result) => {
+      if (handledResults.current.has(result.battleId)) return;
+      handledResults.current.add(result.battleId);
       setResult(result);
       const isPlayerWin = result.winner === 'player';
       setBattleResult(isPlayerWin ? 'player_win' : result.winner === 'draw' ? 'draw' : 'cpu_win');
@@ -188,19 +194,16 @@ export default function GameClient() {
       }
       
       if (isPlayerWin && levelId) {
-        const levelIndex = LEVELS.findIndex(l => l.arenaId === levelId);
-        if (levelIndex >= 0 && levelIndex < LEVELS.length - 1) {
-          const nextLevel = LEVELS[levelIndex + 1];
-          unlockLevel(nextLevel.arenaId);
-        }
         if (levelId === CAMPAIGN_FINAL_LEVEL && !isCampaignSceneSeen(CAMPAIGN_ENDING.id)) {
           setShowEnding(true);
         }
-        completeLevel(levelId, {
+        setCreditsEarned(completeCampaignBattle(levelId, {
+          battleId: result.battleId,
+          damageTaken: result.cpuDamageDealt,
           stars: result.turnsPlayed <= 5 ? 3 : result.turnsPlayed <= 10 ? 2 : 1,
           turns: result.turnsPlayed,
           damage: result.playerDamageDealt,
-        });
+        }));
       }
 
     },
@@ -319,8 +322,14 @@ export default function GameClient() {
   }, [game, settings.sfxEnabled, settings.sfxVolume, settings.masterVolume]);
 
   useEffect(() => {
-    game?.registry.set('showDamageNumbers', settings.showDamageNumbers);
-  }, [game, settings.showDamageNumbers]);
+    if (!game) return;
+    game.registry.set('showDamageNumbers', settings.showDamageNumbers);
+    game.registry.set('battleParticles', settings.particles);
+    game.registry.set('battleFlash', settings.screenFlash);
+    game.registry.set('battleShake', settings.screenShake);
+    game.registry.set('reducedBattleFx', settings.reduceMotion ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }, [game, settings.showDamageNumbers, settings.particles, settings.screenFlash, settings.screenShake, settings.reduceMotion]);
 
   const playedLevel = LEVELS.find((level) => level.arenaId === levelId);
   const boss = playedLevel?.bossConfig;
@@ -362,6 +371,7 @@ export default function GameClient() {
           stageNumber={playedLevel?.id}
           stageName={playedLevel?.name ?? arena.name}
           finalStage={levelId === CAMPAIGN_FINAL_LEVEL}
+          creditsEarned={creditsEarned}
           backdrop={artState === 'ready' ? artUrl : undefined}
           reduceMotion={settings.reduceMotion}
           headingRef={resultsHeading}
@@ -401,11 +411,8 @@ export default function GameClient() {
           <div id="game-container" className={styles.canvas} ref={engineRef} />
         </div>
         
-        {arenaVisible && battleHealth && <BattleHealth health={battleHealth} />}
-        {arenaVisible && playerCharacter && <HeroEntrance key={playerCharacter.id} hero={playerCharacter}
-          enemy={cpuCharacter ?? undefined} boss={boss} reduceMotion={settings.reduceMotion} />}
-
-        <div className={styles.hudOverlay}>
+        <div className={styles.gameTopHud}>
+          <div className={styles.hudOverlay} data-testid="arena-weather-row">
           <WeatherIndicator weather={currentWeather} wind={0} />
           <button
             className={styles.fullscreenBtn}
@@ -423,8 +430,12 @@ export default function GameClient() {
               </svg>
             )}
           </button>
+          </div>
+          {arenaVisible && battleHealth && <BattleHealth health={battleHealth} />}
+          {arenaVisible && playerCharacter && <HeroEntrance key={playerCharacter.id} hero={playerCharacter}
+            enemy={cpuCharacter ?? undefined} boss={boss} reduceMotion={settings.reduceMotion} />}
         </div>
-        
+
         <PauseOverlay isPaused={isPaused} onResume={handleResume} onQuit={handleQuitPause} />
       </div>
 

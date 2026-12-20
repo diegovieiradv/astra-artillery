@@ -1,332 +1,175 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
+import { MAX_CAMPAIGN_UPGRADE } from '@/game/data/campaignRewards';
 import { useGameStore } from '@/stores/gameStore';
 import { UpgradePanel } from './UpgradePanel';
 import { CosmeticsPanel } from './CosmeticsPanel';
-import { UPGRADE_CATEGORIES, COSMETICS_DATA } from './constants';
+import { COSMETICS_DATA, UPGRADE_CATEGORIES, type TabId, type UpgradeCategory } from './constants';
+import { WorkshopIcon } from './WorkshopIcon';
 import styles from './page.module.css';
 
-type TabId = 'cannon' | 'armor' | 'mobility' | 'special' | 'cosmetics';
-
-const TABS: { id: TabId; label: string; icon: string }[] = [
-  { id: 'cannon', label: 'Canhão', icon: '🔫' },
-  { id: 'armor', label: 'Armadura', icon: '🛡️' },
-  { id: 'mobility', label: 'Mobilidade', icon: '👟' },
-  { id: 'special', label: 'Especial', icon: '✨' },
-  { id: 'cosmetics', label: 'Cosméticos', icon: '🎨' },
+const MAX_LEVEL = MAX_CAMPAIGN_UPGRADE;
+const TABS: { id: TabId; label: string }[] = [
+  ...Object.entries(UPGRADE_CATEGORIES).map(([id, { label }]) => ({ id: id as UpgradeCategory, label })),
+  { id: 'cosmetics', label: 'Cosméticos' },
 ];
 
-export default function WorkshopPage() {
-  const {
-    currency,
-    upgrades,
-    ownedCosmetics,
-    equippedCosmetics,
-    canAfford,
-    spendCurrency,
-    upgradeCannon,
-    upgradeArmor,
-    upgradeMobility,
-    upgradeSpecial,
-    getUpgradeCost,
-    getUpgradeLevel,
-    getUpgradeStats,
-    unlockCosmetic,
-    equipCosmetic,
-    unequipCosmetic,
-    isCosmeticUnlocked,
-    isCosmeticEquipped,
-  } = useGameStore();
+type Purchase =
+  | { kind: 'upgrade'; id: UpgradeCategory; cost: number; label: string; level: number }
+  | { kind: 'cosmetic'; id: string; cost: number; label: string };
 
+export default function WorkshopPage() {
+  const store = useGameStore();
   const [activeTab, setActiveTab] = useState<TabId>('cannon');
   const [mounted, setMounted] = useState(false);
-  const [showConfirm, setShowConfirm] = useState<{ type: 'upgrade' | 'cosmetic'; id: string; cost: number; label: string } | null>(null);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [purchase, setPurchase] = useState<Purchase | null>(null);
+  const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => { setMounted(true); }, []);
-
   useEffect(() => {
-    if (feedback) {
-      const timer = setTimeout(() => setFeedback(null), 2500);
-      return () => clearTimeout(timer);
-    }
+    if (purchase && !dialog.current?.open) dialog.current?.showModal();
+    if (!purchase && dialog.current?.open) dialog.current.close();
+  }, [purchase]);
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(null), 3200);
+    return () => clearTimeout(timer);
   }, [feedback]);
 
-  if (!mounted) {
-    return (
-      <div className={styles.page}>
-        <div className={styles.loading}>
-          <div className={styles.spinner} />
-          <p>Carregando oficina...</p>
-        </div>
-      </div>
-    );
+  function changeTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const next = event.key === 'ArrowRight' ? (index + 1) % TABS.length :
+      event.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length :
+      event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    setActiveTab(TABS[next].id);
+    document.getElementById(`tab-${TABS[next].id}`)?.focus();
   }
 
-  const handleUpgrade = (type: 'cannon' | 'armor' | 'mobility' | 'special') => {
-    const cost = getUpgradeCost(type);
-    const level = getUpgradeLevel(type);
-    const cat = UPGRADE_CATEGORIES.find(c => c.id === type);
-    if (!cat || level >= 10) return;
+  const report = (message: string, error = false) => setFeedback({ message, error });
 
-    setShowConfirm({
-      type: 'upgrade',
-      id: type,
-      cost,
-      label: `${cat.label} Nível ${level + 1}`,
-    });
-  };
+  function requestUpgrade(id: UpgradeCategory) {
+    const level = store.getUpgradeLevel(id);
+    const cost = store.getUpgradeCost(id);
+    if (level >= MAX_LEVEL || !store.canAfford(cost)) return;
+    setPurchase({ kind: 'upgrade', id, level, cost, label: `${UPGRADE_CATEGORIES[id].label} · Nível ${level + 1}` });
+  }
 
-  const handleCosmeticClick = (cosmeticId: string) => {
-    const cosmetic = COSMETICS_DATA.find(c => c.id === cosmeticId);
-    if (!cosmetic) return;
+  function handleCosmeticClick(id: string) {
+    const item = COSMETICS_DATA.find((cosmetic) => cosmetic.id === id);
+    if (!item) return;
+    if (store.isCosmeticEquipped(id)) {
+      store.unequipCosmetic(item.slot);
+      report(`${item.name} removido.`);
+    } else if (store.isCosmeticUnlocked(id) || item.cost === 0) {
+      if (!store.isCosmeticUnlocked(id)) store.unlockCosmetic(id);
+      store.equipCosmetic(item.slot, id);
+      report(`${item.name} equipado.`);
+    } else if (store.canAfford(item.cost)) {
+      setPurchase({ kind: 'cosmetic', id, cost: item.cost, label: item.name });
+    }
+  }
 
-    if (isCosmeticEquipped(cosmeticId)) {
-      unequipCosmetic(cosmetic.slot);
-      setFeedback({ type: 'success', message: `${cosmetic.name} removido` });
+  function confirmPurchase() {
+    if (!purchase) return;
+    const live = useGameStore.getState();
+    setPurchase(null);
+    if (!live.canAfford(purchase.cost)) {
+      report('Saldo insuficiente.', true);
       return;
     }
-
-    if (isCosmeticUnlocked(cosmeticId)) {
-      equipCosmetic(cosmetic.slot, cosmeticId);
-      setFeedback({ type: 'success', message: `${cosmetic.name} equipado` });
-      return;
-    }
-
-    if (cosmetic.cost === 0) {
-      unlockCosmetic(cosmeticId);
-      equipCosmetic(cosmetic.slot, cosmeticId);
-      setFeedback({ type: 'success', message: `${cosmetic.name} desbloqueado e equipado` });
-      return;
-    }
-
-    setShowConfirm({
-      type: 'cosmetic',
-      id: cosmeticId,
-      cost: cosmetic.cost,
-      label: cosmetic.name,
-    });
-  };
-
-  const confirmPurchase = () => {
-    if (!showConfirm) return;
-
-    if (!canAfford(showConfirm.cost)) {
-      setFeedback({ type: 'error', message: 'Astra Credits insuficientes!' });
-      setShowConfirm(null);
-      return;
-    }
-
-    spendCurrency(showConfirm.cost);
-
-    if (showConfirm.type === 'upgrade') {
-      const success =
-        showConfirm.id === 'cannon' ? upgradeCannon() :
-        showConfirm.id === 'armor' ? upgradeArmor() :
-        showConfirm.id === 'mobility' ? upgradeMobility() :
-        upgradeSpecial();
-
-      if (success) {
-        setFeedback({ type: 'success', message: `${showConfirm.label} melhorado!` });
-      } else {
-        setFeedback({ type: 'error', message: 'Falha ao melhorar' });
+    if (purchase.kind === 'upgrade') {
+      if (live.getUpgradeLevel(purchase.id) !== purchase.level ||
+          live.getUpgradeCost(purchase.id) !== purchase.cost || purchase.level >= MAX_LEVEL) {
+        report('O nível foi atualizado. Confira o novo preço.', true);
+        return;
       }
-    } else {
-      const cosmetic = COSMETICS_DATA.find(c => c.id === showConfirm.id);
-      if (cosmetic) {
-        unlockCosmetic(showConfirm.id);
-        equipCosmetic(cosmetic.slot, showConfirm.id);
-        setFeedback({ type: 'success', message: `${cosmetic.name} desbloqueado e equipado!` });
-      }
+      const upgrade = {
+        cannon: live.upgradeCannon, armor: live.upgradeArmor,
+        mobility: live.upgradeMobility, special: live.upgradeSpecial,
+      }[purchase.id];
+      if (upgrade()) report(`${purchase.label} adquirido!`);
+      else report('Não foi possível aplicar a melhoria.', true);
+      return;
     }
-
-    setShowConfirm(null);
-  };
-
-  const renderUpgradeTab = () => {
-    const type = activeTab as 'cannon' | 'armor' | 'mobility' | 'special';
-    return (
-      <UpgradePanel
-        category={type}
-        currentLevel={getUpgradeLevel(type)}
-        nextCost={getUpgradeCost(type)}
-        currentStats={getUpgradeStats(type)}
-        onUpgrade={handleUpgrade}
-        maxLevel={10}
-      />
-    );
-  };
+    const item = COSMETICS_DATA.find((value) => value.id === purchase.id);
+    if (!item) return;
+    if (!live.isCosmeticUnlocked(item.id)) {
+      if (!live.spendCurrency(item.cost)) {
+        report('Saldo insuficiente.', true);
+        return;
+      }
+      live.unlockCosmetic(item.id);
+    }
+    live.equipCosmetic(item.slot, item.id);
+    report(`${item.name} equipado!`);
+  }
 
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <Link href="/" className={styles.backBtn} aria-label="Voltar">
+        <Link href="/" className={styles.backBtn}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-            <path d="M19 12H5M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round"/>
+            <path d="M19 12H5M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
+          Voltar
         </Link>
-        <h1 className={styles.title}>OFICINA</h1>
-        <div className={styles.balance} aria-label={`Saldo: ${currency} Astra Credits`}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 6v6l4 2" />
-          </svg>
-          {currency.toLocaleString()}
+        <div className={styles.brand}>
+          <p>Astra Artillery</p>
+          <h1>Oficina</h1>
+        </div>
+        <div className={styles.balance} aria-label={mounted ? `Saldo: ${store.currency} Astra Credits` : 'Carregando saldo'}>
+          <WorkshopIcon kind="coin" />
+          <span><small>Astra Credits</small><strong>{mounted ? store.currency.toLocaleString('pt-BR') : '…'}</strong></span>
         </div>
       </header>
 
       <main className={styles.main}>
-        <nav className={styles.tabs} role="tablist" aria-label="Categorias da oficina">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              className={`${styles.tab} ${activeTab === tab.id ? styles.tabActive : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              aria-controls={`panel-${tab.id}`}
-            >
-              <span className={styles.tabIcon} aria-hidden="true">{tab.icon}</span>
-              {tab.label}
-            </button>
+        {!mounted ? <p role="status" className={styles.loading}>Carregando oficina…</p> : <>
+          <div className={styles.tabs} role="tablist" aria-label="Categorias da oficina">
+            {TABS.map(({ id, label }, index) => (
+              <button key={id} id={`tab-${id}`} className={styles.tab} role="tab"
+                aria-selected={activeTab === id} aria-controls={`panel-${id}`}
+                tabIndex={activeTab === id ? 0 : -1} onClick={() => setActiveTab(id)}
+                onKeyDown={(event) => changeTab(event, index)}>
+                <WorkshopIcon kind={id} /><span>{label}</span>
+              </button>
+            ))}
+          </div>
+          {TABS.map(({ id }) => (
+            <section key={id} hidden={activeTab !== id} id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`}>
+              {activeTab === id && (id === 'cosmetics' ? (
+                <CosmeticsPanel balance={store.currency} onCosmeticClick={handleCosmeticClick}
+                  isUnlocked={store.isCosmeticUnlocked} isEquipped={store.isCosmeticEquipped} />
+              ) : (
+                <UpgradePanel category={id} balance={store.currency} currentLevel={store.getUpgradeLevel(id)}
+                  nextCost={store.getUpgradeCost(id)}
+                  onUpgrade={requestUpgrade} maxLevel={MAX_LEVEL} />
+              ))}
+            </section>
           ))}
-        </nav>
-
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -16 }}
-            transition={{ duration: 0.2 }}
-            id={`panel-${activeTab}`}
-            role="tabpanel"
-          >
-            {activeTab === 'cosmetics' ? (
-              <CosmeticsPanel
-                onCosmeticClick={handleCosmeticClick}
-                isUnlocked={isCosmeticUnlocked}
-                isEquipped={isCosmeticEquipped}
-              />
-            ) : (
-              renderUpgradeTab()
-            )}
-          </motion.div>
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {feedback && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 20 }}
-              style={{
-                position: 'fixed',
-                bottom: 24,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                padding: '12px 24px',
-                borderRadius: 12,
-                background: feedback.type === 'success' ? '#166534' : '#991b1b',
-                color: '#f8fafc',
-                fontWeight: 600,
-                fontSize: '0.9rem',
-                zIndex: 1000,
-                boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
-              }}
-              role="status"
-              aria-live="polite"
-            >
-              {feedback.message}
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {showConfirm && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              style={{
-                position: 'fixed',
-                inset: 0,
-                background: 'rgba(0,0,0,0.7)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 999,
-                padding: 16,
-              }}
-              onClick={() => setShowConfirm(null)}
-            >
-              <motion.div
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.9, opacity: 0 }}
-                onClick={(e) => e.stopPropagation()}
-                style={{
-                  background: '#1e293b',
-                  borderRadius: 16,
-                  padding: '2rem',
-                  maxWidth: 360,
-                  width: '100%',
-                  border: '1px solid #334155',
-                  textAlign: 'center',
-                }}
-                role="dialog"
-                aria-label="Confirmar compra"
-              >
-                <h2 style={{ fontSize: '1.1rem', marginBottom: 12, color: '#f8fafc' }}>
-                  Confirmar Compra
-                </h2>
-                <p style={{ color: '#94a3b8', marginBottom: 8, fontSize: '0.9rem' }}>
-                  {showConfirm.label}
-                </p>
-                <p style={{ color: '#fbbf24', fontWeight: 700, fontSize: '1.2rem', marginBottom: 20 }}>
-                  {showConfirm.cost.toLocaleString()} Credits
-                </p>
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button
-                    onClick={() => setShowConfirm(null)}
-                    style={{
-                      flex: 1,
-                      padding: '12px',
-                      borderRadius: 10,
-                      border: '1px solid #475569',
-                      background: 'transparent',
-                      color: '#94a3b8',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    onClick={confirmPurchase}
-                    disabled={!canAfford(showConfirm.cost)}
-                    style={{
-                      flex: 1,
-                      padding: '12px',
-                      borderRadius: 10,
-                      border: 'none',
-                      background: canAfford(showConfirm.cost) ? '#4ade80' : '#334155',
-                      color: canAfford(showConfirm.cost) ? '#0a0a0a' : '#64748b',
-                      fontWeight: 700,
-                      cursor: canAfford(showConfirm.cost) ? 'pointer' : 'not-allowed',
-                    }}
-                  >
-                    {canAfford(showConfirm.cost) ? 'COMPRAR' : 'SALDO INSUFICIENTE'}
-                  </button>
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+          <p className={styles.note}>Ganhe Astra Credits na campanha para investir na sua oficina.</p>
+        </>}
       </main>
+      <div role="status" className={styles.announcer}>
+        {feedback && <p className={styles.feedback} data-error={feedback.error}>{feedback.message}</p>}
+      </div>
+      <dialog className={styles.dialog} ref={dialog} aria-labelledby="purchase-title"
+        onCancel={() => setPurchase(null)} onClose={() => setPurchase(null)}>
+        {purchase && <>
+          <p className={styles.eyebrow}>Balcão da oficina</p>
+          <h2 id="purchase-title">Confirmar compra</h2>
+          <p>{purchase.label}</p>
+          <strong className={styles.price}><WorkshopIcon kind="coin" /> {purchase.cost.toLocaleString('pt-BR')} Astra Credits</strong>
+          <div className={styles.dialogActions}>
+            <button className={styles.secondaryButton} autoFocus onClick={() => setPurchase(null)}>Cancelar</button>
+            <button className={styles.primaryButton} onClick={confirmPurchase}>Comprar</button>
+          </div>
+        </>}
+      </dialog>
     </div>
   );
 }

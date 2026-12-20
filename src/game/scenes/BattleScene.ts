@@ -1,5 +1,7 @@
 import * as Phaser from 'phaser';
 import { CHARACTERS } from '../characters/registry';
+import { CAMPAIGN_SPECIAL_EFFECTS, getCampaignUpgradeBonuses, type CampaignSpecialEffect } from '../data/campaignRewards';
+import { useGameStore } from '../../stores/gameStore';
 import { battleArtTexture } from '../characters/battleArt';
 import { 
   calculateTrajectory, 
@@ -33,6 +35,7 @@ import {
 import { getProjectileType, PROJECTILE_TYPES, ProjectileTypeConfig } from '../data/projectiles';
 import { CameraController, CameraShakeIntensity } from '../systems/CameraController';
 import { ImpactEffects, ImpactSize, DamageType } from '../systems/ImpactEffects';
+import { RocketFx } from '../systems/RocketFx';
 import { ContextualFeedback, FeedbackData } from '../systems/ContextualFeedback';
 import { RewardAnimations } from '../systems/RewardAnimations';
 import { ScreenFlash } from '../systems/ScreenFlash';
@@ -100,6 +103,10 @@ export class BattleScene extends Phaser.Scene {
   private terrainGroup!: Phaser.Physics.Arcade.StaticGroup;
   private terrainTiles: ArenaTile[] = [];
   
+  private shop = getCampaignUpgradeBonuses();
+  private activeSpecial: CampaignSpecialEffect = {};
+  private battleId = '';
+
   private playerEntity!: CharacterEntity;
   private cpuEntity!: CharacterEntity;
   
@@ -115,8 +122,7 @@ export class BattleScene extends Phaser.Scene {
   private playerProjectileType: ProjectileTypeId = 'normal';
   
   private trajectoryGraphics!: Phaser.GameObjects.Graphics;
-  private projectileTrail!: Phaser.GameObjects.Graphics;
-  private trailPoints: { x: number; y: number }[] = [];
+  private rocketFx!: RocketFx;
   private explosionGraphics!: Phaser.GameObjects.Graphics;
   private damageNumbers: Phaser.GameObjects.Text[] = [];
   
@@ -161,6 +167,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   init(data: BattleSceneData): void {
+    this.shop = getCampaignUpgradeBonuses(useGameStore.getState().upgrades);
+    this.activeSpecial = {};
+    this.battleId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
     this.battleEnded = false;
     this.playerDamageDealt = 0;
     this.cpuDamageDealt = 0;
@@ -436,8 +445,8 @@ export class BattleScene extends Phaser.Scene {
       id: 'player',
       characterId: playerChar.id,
       name: playerChar.name,
-      hp: Math.floor(playerChar.stats.health),
-      maxHp: Math.floor(playerChar.stats.health),
+      hp: Math.floor(playerChar.stats.health) + this.shop.maxHp,
+      maxHp: Math.floor(playerChar.stats.health) + this.shop.maxHp,
       x: arena.playerStartX,
       y: arena.startY,
       facing: 'right',
@@ -602,7 +611,7 @@ export class BattleScene extends Phaser.Scene {
 
   private createUI(): void {
     this.trajectoryGraphics = this.add.graphics().setDepth(2);
-    this.projectileTrail = this.add.graphics().setDepth(9);
+    this.rocketFx = new RocketFx(this);
     this.explosionGraphics = this.add.graphics();
     
     this.createHUD();
@@ -716,6 +725,7 @@ export class BattleScene extends Phaser.Scene {
     this.updateTrajectoryPreview();
     this.updateHUD();
     this.updateProjectile(delta);
+    this.rocketFx.update(time);
     this.updateDamageNumbers(delta);
     this.cameraController.update(delta);
 
@@ -725,7 +735,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.currentTurn !== 'player' || (this.currentPhase !== 'aiming' && this.currentPhase !== 'charging')) return;
     
     const moveSpeed = COMBAT_CONFIG.moveSpeed * (delta / 1000);
-    const maxMove = COMBAT_CONFIG.maxMoveDistance;
+    const maxMove = COMBAT_CONFIG.maxMoveDistance + this.shop.moveDistance + (this.activeSpecial.reach ?? 0);
     let moved = false;
     
     const moveLeft = this.inputKeys.left.isDown || this.inputKeys.leftArrow.isDown || this.mobileControls.left;
@@ -782,7 +792,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private continueCharging(delta: number): void {
-    const chargeRate = COMBAT_CONFIG.powerChargeRate * (delta / 1000);
+    const chargeRate = COMBAT_CONFIG.powerChargeRate * this.shop.chargeSpeed * (delta / 1000);
     this.playerPower = Phaser.Math.Clamp(this.playerPower + chargeRate, COMBAT_CONFIG.minPower, COMBAT_CONFIG.maxPower);
   }
 
@@ -833,13 +843,11 @@ export class BattleScene extends Phaser.Scene {
     const spriteKey = legacyKey === 'projectile' && this.textures.exists('astra_orb') ? 'astra_orb' : legacyKey;
     const scale = projectileTypeConfig?.visual?.scale || 1.5;
     
-    this.trailPoints = [];
-    this.projectileTrail.clear();
     const visual = owner === 'player' ? this.playerVisual : this.rivalVisual;
     const displayMuzzleX = visual?.hasCannon
       ? visual.art.x + (visual.art.flipX ? -1 : 1) * visual.art.displayWidth * (106 / 256)
       : origin.x;
-    this.showLaunchFlash(displayMuzzleX, origin.y);
+    this.rocketFx.launch(displayMuzzleX, origin.y, Math.atan2(origin.vy, origin.vx), this.time.now);
     const shot = this.add.sprite(origin.x, origin.y, spriteKey)
       .setScale(scale)
       .setDepth(10);
@@ -875,36 +883,13 @@ export class BattleScene extends Phaser.Scene {
       Phaser.Math.Linear(current.vy, next.vy, blend),
       Phaser.Math.Linear(current.vx, next.vx, blend),
     );
-    this.drawProjectileTrail({ ...current, x, y });
+    this.rocketFx.travel(x, y, proj.rotation, this.time.now, proj.scaleX);
   }
 
   private shotHitsAt(point: TrajectoryPoint, target: CharacterEntity): boolean {
     if (Phaser.Math.Distance.Between(point.x, point.y, target.x, target.y - 30) < 36 ||
         point.y >= this.ground.y || point.x < -20 || point.x > 1940) return true;
     return this.terrainTiles.some(tile => terrainContainsPoint(tile.solids, point.x, point.y));
-  }
-
-  private showLaunchFlash(x: number, y: number): void {
-    const flash = this.add.graphics({ x, y }).setDepth(9);
-    flash.fillStyle(0xf7a66c, .76).fillCircle(0, 0, 29);
-    flash.fillStyle(0xffe2a1, 1);
-    flash.fillPoints([{ x: -36, y: 0 }, { x: -8, y: -6 }, { x: 0, y: -29 },
-      { x: 8, y: -6 }, { x: 36, y: 0 }, { x: 8, y: 6 }, { x: 0, y: 29 }, { x: -8, y: 6 }], true);
-    flash.fillStyle(0xfffbde, 1).fillCircle(0, 0, 11);
-    this.tweens.add({ targets: flash, alpha: 0, scale: 1.65, duration: 160,
-      onComplete: () => flash.destroy() });
-  }
-
-  private drawProjectileTrail(point: TrajectoryPoint): void {
-    this.trailPoints.push({ x: point.x, y: point.y });
-    if (this.trailPoints.length > 15) this.trailPoints.shift();
-    const g = this.projectileTrail;
-    g.clear();
-    this.trailPoints.forEach(({ x, y }, index) => {
-      const life = (index + 1) / this.trailPoints.length;
-      g.fillStyle(0xff8d62, life * .5).fillCircle(x, y, 2 + life * 8);
-      g.fillStyle(0xffe1a0, life * .81).fillCircle(x, y, 1 + life * 4);
-    });
   }
 
   private projectileImpact(): void {
@@ -920,29 +905,41 @@ export class BattleScene extends Phaser.Scene {
     const targetChar = CHARACTERS[target.characterId] ?? getBossArchetype(target.characterId);
     
     const distance = Phaser.Math.Distance.Between(impactX, impactY, target.x, target.y - 22);
+    const playerShot = owner === 'player';
+    const shotRadius = playerShot ? this.shop.blastRadius * (1 + (this.activeSpecial.radius ?? 0)) : 1;
+    const shotDamage = playerShot ? this.shop.shotDamage * (1 + (this.activeSpecial.damage ?? 0)) : 1;
+    const mitigation = playerShot ? 1 : this.shop.damageTaken * (1 - (this.activeSpecial.shield ?? 0));
     const damage = calculateDamage(
       distance,
-      COMBAT_CONFIG.explosionRadius,
+      COMBAT_CONFIG.explosionRadius * shotRadius,
       COMBAT_CONFIG.baseDamage,
       attackerChar.stats.attack,
-      targetChar.stats.defense
+      targetChar.stats.defense,
+      shotDamage * mitigation
     );
+    if (playerShot) {
+      delete this.activeSpecial.damage;
+      delete this.activeSpecial.radius;
+    } else if (damage > 0) {
+      delete this.activeSpecial.shield;
+    }
     
     const terrainHit = this.damageTerrain(impactX, impactY);
     const impactSize = this.impactEffects.getImpactSize(terrainHit ? Math.max(damage, 18) : damage, COMBAT_CONFIG.baseDamage * 2);
     const isCritical = damage > COMBAT_CONFIG.baseDamage * 1.5;
     const isMiss = damage === 0 && !terrainHit;
-    const damageType = this.impactEffects.getDamageType(isCritical, isMiss, false);
     
-    this.impactEffects.createImpact(impactX, impactY, impactSize, damageType);
+    this.rocketFx.impact(impactX, impactY, this.time.now,
+      isCritical || impactSize === 'massive' ? 'heavy' : terrainHit ? 'terrain' : isMiss ? 'miss' : 'hit');
     this.playSfx('sfx_explosion', { volume: 0.6 });
-    this.cameraController.shake(impactSize === 'massive' ? 'heavy' : impactSize === 'large' ? 'medium' : 'light');
+    if (this.registry.get('battleShake') !== false && this.registry.get('reducedBattleFx') !== true) {
+      this.cameraController.shake(impactSize === 'massive' ? 'heavy' : impactSize === 'large' ? 'medium' : 'light');
+    }
     
     if (damage > 0) {
-      if (isCritical) {
-        this.screenFlash.flashCritical();
-      } else {
-        this.screenFlash.flashDamage();
+      if (this.registry.get('battleFlash') !== false && this.registry.get('reducedBattleFx') !== true) {
+        if (isCritical) this.screenFlash.flashCritical();
+        else this.screenFlash.flashDamage();
       }
       
       const applied = this.applyDamage(target, damage, impactX, impactY);
@@ -965,13 +962,11 @@ export class BattleScene extends Phaser.Scene {
       this.contextualFeedback.checkAndTrigger(feedbackData);
     } else if (!terrainHit) {
       this.impactEffects.createMissEffect(impactX, impactY);
-      this.screenFlash.flashMiss();
+      if (this.registry.get('battleFlash') !== false && this.registry.get('reducedBattleFx') !== true) this.screenFlash.flashMiss();
     }
     
     this.projectile.destroy();
     this.projectile = undefined;
-    this.projectileTrail.clear();
-    this.trailPoints = [];
     this.currentPhase = 'resolving';
     this.emitEvent(GAME_EVENTS.PROJECTILE_IMPACT, { x: impactX, y: impactY, damage, target: target.id });
     if (target.hp === 0) this.emitEvent(GAME_EVENTS.CHARACTER_KO, { characterId: target.id });
@@ -1152,6 +1147,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.turnTimer) this.turnTimer.remove();
     
     if (this.currentTurn === 'player') {
+      delete this.activeSpecial.reach;
       this.currentTurn = 'cpu';
       this.currentWind = calculateWindChange(this.currentWind, this.config);
       this.emitEvent(GAME_EVENTS.WIND_CHANGE, { wind: this.currentWind });
@@ -1315,12 +1311,24 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private useAbility(): void {
-    if (this.currentTurn !== 'player' || this.playerEntity.abilityCooldown > 0) return;
-    
+    if (this.battleEnded || this.pauseSystem.isPaused() || this.currentTurn !== 'player' ||
+      (this.currentPhase !== 'aiming' && this.currentPhase !== 'charging') || this.playerEntity.abilityCooldown > 0) return;
+
     const char = CHARACTERS[this.playerEntity.characterId];
     const ability = char.specialAbility;
-    
-    this.playerEntity.abilityCooldown = ability.cooldown;
+    const effect: CampaignSpecialEffect | undefined = CAMPAIGN_SPECIAL_EFFECTS[ability.id as keyof typeof CAMPAIGN_SPECIAL_EFFECTS];
+    if (!effect) return;
+    const { specialCooldown, specialStrength } = this.shop;
+    this.playerEntity.abilityCooldown = Math.max(1, ability.cooldown - specialCooldown);
+    if (effect.damage) this.activeSpecial.damage = effect.damage * specialStrength;
+    if (effect.radius) this.activeSpecial.radius = effect.radius * specialStrength;
+    if (effect.shield) this.activeSpecial.shield = Math.min(.8, effect.shield * specialStrength);
+    if (effect.reach) this.activeSpecial.reach = Math.round(effect.reach * specialStrength);
+    if (effect.reverseWind) {
+      this.currentWind = -this.currentWind;
+      this.emitEvent(GAME_EVENTS.WIND_CHANGE, { wind: this.currentWind });
+    }
+    useGameStore.getState().recordSpecialUse();
     this.playSfx('sfx_ability', { volume: 0.6 });
     this.emitEvent(GAME_EVENTS.ABILITY_USED, { abilityId: ability.id, characterId: char.id });
   }
@@ -1348,6 +1356,7 @@ export class BattleScene extends Phaser.Scene {
     else if (winner === 'cpu') this.screenFlash.flashDefeat();
 
     const result: BattleEndEvent = {
+      battleId: this.battleId,
       winner,
       turnsPlayed: this.turnNumber,
       playerDamageDealt: this.playerDamageDealt,

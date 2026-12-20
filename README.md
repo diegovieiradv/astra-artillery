@@ -328,13 +328,15 @@ O fluxo principal usa três telas de carregamento: abertura → heróis → mapa
 A arena seleciona o cenário original pelo ID da fase. Os retratos WebP em
 `public/images/character-select/compact` são versões leves da arte PNG original.
 As falas de entrada são originais. Heróis e rivais estão em `src/game/presentation/intros.json` e os chefes em `src/game/presentation/bossIntros.json`;
-os MP3 sintéticos de protótipo são servidos com o jogo. Herói e adversário falam em sequência, sem impedir a partida. O diálogo permanece legível
-sem áudio e as animações respeitam a preferência por movimento reduzido.
+as locuções neurais em português brasileiro são servidas como MP3, sem serviço externo.
+O elenco tem 16 perfis sintéticos de voz, preservados ao jogar como herói ou rival.
+Herói e adversário falam em sequência sem impedir a partida. O diálogo permanece
+legível sem áudio e as animações respeitam a preferência por movimento reduzido.
 
 As faixas e os efeitos foram sintetizados para o projeto, sem amostras externas.
 Eles podem ser regenerados com `python scripts/generate-astra-audio.py` (NumPy e
-FFmpeg). Para regenerar as falas, use `python scripts/render-hero-voices.py`
-(eSpeak NG com português brasileiro e FFmpeg).
+FFmpeg). A [documentação de produção das falas](docs/voice-production.md) registra
+as vozes e licenças utilizadas e o fluxo de renderização local com Kokoro.
 
 ### Instalação
 

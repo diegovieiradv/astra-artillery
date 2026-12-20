@@ -153,7 +153,7 @@ class AudioManager {
     if (!this.configs.get('sfx')?.enabled) return;
     const revision = this.dialogueSequence;
     const key = `intro_${id}`;
-    await this.loadAudio(key, `/audio/voices/${id}.mp3`, 'sfx');
+    await this.loadAudio(key, `/audio/voices/${id}.mp3?voice=3`, 'sfx');
     const buffer = this.audioBuffers.get(key);
     if (!buffer || revision !== this.dialogueSequence) return;
     const ctx = await this.getAudioContext();

@@ -1,3 +1,4 @@
+import { campaignVictory, getCampaignUpgradeBonuses, MAX_CAMPAIGN_UPGRADE, type CampaignUpgradeType } from '@/game/data/campaignRewards';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { Character } from '@/types/character';
@@ -206,6 +207,8 @@ export interface GameState {
   // Actions
   selectCharacter: (characterId: string) => void;
   unlockLevel: (levelId: string) => void;
+  rewardedCampaignBattles?: string[];
+  completeCampaignBattle: (levelId: string, data: { battleId: string; stars: number; turns: number; damage: number; damageTaken: number }) => number;
   completeLevel: (levelId: string, data: { stars: number; turns: number; damage: number }) => void;
   updateSettings: (settings: Partial<GameState['settings']>) => void;
   setTutorialCompleted: (completed: boolean) => void;
@@ -324,35 +327,35 @@ const UPGRADE_COSTS: Record<string, number[]> = {
   special: [0, 150, 300, 600, 1200, 2400, 4800, 9600, 19200, 38400],
 };
 
-const MAX_UPGRADE_LEVEL = 10;
+const MAX_UPGRADE_LEVEL = MAX_CAMPAIGN_UPGRADE;
 
-function getUpgradeStatIncrease(type: string, level: number): Record<string, number> {
-  const baseStats: Record<string, Record<string, number>> = {
-    cannon: { power: 0.15, precision: 0.1, blastRadius: 0.1 },
-    armor: { hp: 10, defense: 0.05 },
-    mobility: { moveDistance: 10, chargeSpeed: 0.05 },
-    special: { cooldownReduction: 0.05, efficiency: 0.05 },
-  };
-  
-  const base = baseStats[type] || {};
-  const result: Record<string, number> = {};
-  for (const [key, value] of Object.entries(base)) {
-    result[key] = Math.round(value * level * 100) / 100;
+function getUpgradeStatIncrease(type: CampaignUpgradeType, level: number): Record<string, number> {
+  const bonus = getCampaignUpgradeBonuses({ [type]: { level } });
+  switch (type) {
+    case 'cannon': return { power: bonus.shotDamage - 1, blastRadius: bonus.blastRadius - 1 };
+    case 'armor': return { hp: bonus.maxHp, defense: 1 - bonus.damageTaken };
+    case 'mobility': return { moveDistance: bonus.moveDistance, chargeSpeed: bonus.chargeSpeed - 1 };
+    case 'special': return { cooldownReduction: bonus.specialCooldown, efficiency: bonus.specialStrength - 1 };
   }
-  return result;
 }
-
-const DEFAULT_UPGRADES = {
-  cannon: { level: 1, stats: getUpgradeStatIncrease('cannon', 1) },
-  armor: { level: 1, stats: getUpgradeStatIncrease('armor', 1) },
-  mobility: { level: 1, stats: getUpgradeStatIncrease('mobility', 1) },
-  special: { level: 1, stats: getUpgradeStatIncrease('special', 1) },
-};
 
 export const useGameStore = create<GameState>()(
   persist(
-    (set, get) => ({
+    (set, get) => {
+      function buyUpgrade(type: CampaignUpgradeType): boolean {
+        const state = get();
+        const previous = state.upgrades[type].level;
+        const cost = UPGRADE_COSTS[type][previous];
+        if (previous >= MAX_UPGRADE_LEVEL || !cost || state.currency < cost) return false;
+        const level = previous + 1;
+        set({ currency: state.currency - cost, upgrades: {
+          ...state.upgrades, [type]: { level, stats: getUpgradeStatIncrease(type, level) },
+        } });
+        return true;
+      }
+      return ({
       ...DEFAULT_V2_STATE,
+      rewardedCampaignBattles: [],
       inventory: DEFAULT_V2_STATE.inventory,
       loadout: DEFAULT_V2_STATE.loadout,
       
@@ -362,6 +365,33 @@ export const useGameStore = create<GameState>()(
         unlockedLevels: [...new Set([...state.unlockedLevels, levelId])],
       })),
       
+      completeCampaignBattle: (levelId, data) => {
+        const state = get();
+        const rewarded = state.rewardedCampaignBattles ?? [];
+        if (!data.battleId || rewarded.includes(data.battleId)) return 0;
+        const existing = state.completedLevels[levelId];
+        const reward = campaignVictory(levelId, !existing);
+        if (!reward) return 0;
+        const unlocked = reward.nextLevelId ? [...new Set([...state.unlockedLevels, reward.nextLevelId])] : state.unlockedLevels;
+        set({
+          currency: state.currency + reward.credits,
+          rewardedCampaignBattles: [...rewarded.slice(-127), data.battleId],
+          unlockedLevels: unlocked,
+          completedLevels: { ...state.completedLevels, [levelId]: {
+            stars: Math.max(existing?.stars ?? 0, data.stars),
+            bestTurns: Math.min(existing?.bestTurns ?? data.turns, data.turns),
+            bestDamage: Math.max(existing?.bestDamage ?? 0, data.damage),
+          } },
+          statistics: { ...state.statistics,
+            totalWins: state.statistics.totalWins + 1,
+            perfectWins: state.statistics.perfectWins + (data.damageTaken === 0 ? 1 : 0),
+            totalDamageDealt: state.statistics.totalDamageDealt + data.damage,
+            totalDamageReceived: state.statistics.totalDamageReceived + data.damageTaken,
+          },
+        });
+        return reward.credits;
+      },
+
       completeLevel: (levelId: string, data) => set((state) => {
         const existing = state.completedLevels[levelId];
         const stars = existing ? Math.max(existing.stars, data.stars) : data.stars;
@@ -426,86 +456,12 @@ export const useGameStore = create<GameState>()(
         return get().upgrades[type].level;
       },
       
-      getUpgradeStats: (type: 'cannon' | 'armor' | 'mobility' | 'special') => {
-        return get().upgrades[type].stats;
-      },
-      
-      upgradeCannon: () => {
-        const cost = get().getUpgradeCost('cannon');
-        if (!get().canAfford(cost)) return false;
-        get().spendCurrency(cost);
-        set((state) => {
-          const newLevel = state.upgrades.cannon.level + 1;
-          return {
-            upgrades: {
-              ...state.upgrades,
-              cannon: {
-                level: newLevel,
-                stats: getUpgradeStatIncrease('cannon', newLevel),
-              },
-            },
-          };
-        });
-        return true;
-      },
-      
-      upgradeArmor: () => {
-        const cost = get().getUpgradeCost('armor');
-        if (!get().canAfford(cost)) return false;
-        get().spendCurrency(cost);
-        set((state) => {
-          const newLevel = state.upgrades.armor.level + 1;
-          return {
-            upgrades: {
-              ...state.upgrades,
-              armor: {
-                level: newLevel,
-                stats: getUpgradeStatIncrease('armor', newLevel),
-              },
-            },
-          };
-        });
-        return true;
-      },
-      
-      upgradeMobility: () => {
-        const cost = get().getUpgradeCost('mobility');
-        if (!get().canAfford(cost)) return false;
-        get().spendCurrency(cost);
-        set((state) => {
-          const newLevel = state.upgrades.mobility.level + 1;
-          return {
-            upgrades: {
-              ...state.upgrades,
-              mobility: {
-                level: newLevel,
-                stats: getUpgradeStatIncrease('mobility', newLevel),
-              },
-            },
-          };
-        });
-        return true;
-      },
-      
-      upgradeSpecial: () => {
-        const cost = get().getUpgradeCost('special');
-        if (!get().canAfford(cost)) return false;
-        get().spendCurrency(cost);
-        set((state) => {
-          const newLevel = state.upgrades.special.level + 1;
-          return {
-            upgrades: {
-              ...state.upgrades,
-              special: {
-                level: newLevel,
-                stats: getUpgradeStatIncrease('special', newLevel),
-              },
-            },
-          };
-        });
-        return true;
-      },
-      
+      getUpgradeStats: (type) => getUpgradeStatIncrease(type, get().upgrades[type].level),
+      upgradeCannon: () => buyUpgrade('cannon'),
+      upgradeArmor: () => buyUpgrade('armor'),
+      upgradeMobility: () => buyUpgrade('mobility'),
+      upgradeSpecial: () => buyUpgrade('special'),
+
       // Cosmetic actions
       unlockCosmetic: (cosmeticId: string) => set((state) => ({
         ownedCosmetics: [...new Set([...state.ownedCosmetics, cosmeticId])],
@@ -2111,6 +2067,7 @@ resetCodexProgress: () => set({
       
       resetProgress: () => set({
         ...DEFAULT_V2_STATE,
+        rewardedCampaignBattles: [],
         selectedCharacterId: null,
         unlockedLevels: INITIAL_UNLOCKED,
         completedLevels: {},
@@ -2118,7 +2075,7 @@ resetCodexProgress: () => set({
         currentLevelId: null,
         totalPlayTime: 0,
       }),
-    }),
+    }); },
     {
       name: 'astra-artillery-save',
       storage: createJSONStorage(() => localStorage),

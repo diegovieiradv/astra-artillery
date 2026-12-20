@@ -1,5 +1,5 @@
-const CACHE_NAME = 'astra-artillery-v11';
-const ARENA_ART_REVISION = '4';
+const CACHE_NAME = 'astra-artillery-v13';
+const ARENA_ART_REVISION = '5';
 const HEROES = ['kai', 'luna', 'torn', 'zephyr', 'pyra', 'bolt', 'mira', 'rook', 'nova', 'drax'];
 const BOSSES = ['verdant_guardian', 'crystal_titan', 'frost_wyrm', 'magma_lord', 'storm_sovereign', 'void_archon'];
 const BATTLE_BOSSES = BOSSES.map((id) => `boss_${id}`);
@@ -15,9 +15,9 @@ const ASSETS = [
     `/images/character-select/compact/cards/personagem-${id}.webp`,
     `/images/character-select/compact/backgrounds/fundo-personagem-${id}.webp`,
     `/characters/${id}.svg`, `/characters/avatar_${id}.svg`,
-    `/audio/voices/${id}.mp3`, `/audio/voices/${id}-rival.mp3`,
+    `/audio/voices/${id}.mp3?voice=3`, `/audio/voices/${id}-rival.mp3?voice=3`,
   ]),
-  ...BOSSES.map((id) => `/audio/voices/${id}.mp3`),
+  ...BOSSES.map((id) => `/audio/voices/${id}.mp3?voice=3`),
   ...[...HEROES, ...BATTLE_BOSSES].map((id) => `/characters/battle/${id}.webp?v=2`),
   ...SOUNDS.map((id) => `/audio/${id}.mp3`),
   '/audio/music/menu.mp3',

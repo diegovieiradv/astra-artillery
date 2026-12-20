@@ -49,7 +49,7 @@ export type SaveDataV2 = {
 };
 
 type GameStateData = Omit<GameState, 
-  | 'selectCharacter' | 'unlockLevel' | 'completeLevel' | 'updateSettings' | 'setTutorialCompleted'
+  | 'selectCharacter' | 'unlockLevel' | 'completeLevel' | 'completeCampaignBattle' | 'updateSettings' | 'setTutorialCompleted'
   | 'setCurrentLevel' | 'addPlayTime' | 'resetProgress' | 'earnCurrency' | 'spendCurrency' | 'canAfford'
   | 'unlockCharacter' | 'isCharacterUnlocked' | 'getUpgradeCost' | 'getUpgradeLevel' | 'getUpgradeStats'
   | 'upgradeCannon' | 'upgradeArmor' | 'upgradeMobility' | 'upgradeSpecial'

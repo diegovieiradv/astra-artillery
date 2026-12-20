@@ -1,97 +1,68 @@
 'use client';
 
-import React from 'react';
-import { motion } from 'framer-motion';
-import { UPGRADE_CATEGORIES } from './constants';
+import { getCampaignUpgradeBonuses } from '@/game/data/campaignRewards';
+import { UPGRADE_CATEGORIES, type UpgradeCategory, type TabId } from './constants';
+import { WorkshopIcon } from './WorkshopIcon';
+import styles from './page.module.css';
 
 interface UpgradePanelProps {
-  category: 'cannon' | 'armor' | 'mobility' | 'special';
+  category: UpgradeCategory;
   currentLevel: number;
   nextCost: number;
-  currentStats: Record<string, number>;
-  onUpgrade: (type: 'cannon' | 'armor' | 'mobility' | 'special') => void;
+  balance: number;
+  onUpgrade: (category: UpgradeCategory) => void;
   maxLevel: number;
 }
 
-export function UpgradePanel({ 
-  category, 
-  currentLevel, 
-  nextCost, 
-  currentStats, 
-  onUpgrade,
-  maxLevel = 10,
+function bonusRows(category: UpgradeCategory, level: number): [string, number, string][] {
+  const b = getCampaignUpgradeBonuses({ [category]: { level } });
+  switch (category) {
+    case 'cannon': return [['Dano do disparo', (b.shotDamage - 1) * 100, '%'], ['Raio de impacto', (b.blastRadius - 1) * 100, '%']];
+    case 'armor': return [['Vida máxima', b.maxHp, ' PV'], ['Proteção', (1 - b.damageTaken) * 100, '%']];
+    case 'mobility': return [['Alcance por turno', b.moveDistance, ''], ['Velocidade de carga', (b.chargeSpeed - 1) * 100, '%']];
+    case 'special': return [['Potência do especial', (b.specialStrength - 1) * 100, '%'], ['Recarga reduzida', b.specialCooldown, b.specialCooldown === 1 ? ' turno' : ' turnos']];
+  }
+}
+
+export function UpgradePanel({
+  category, currentLevel, nextCost, balance, onUpgrade, maxLevel,
 }: UpgradePanelProps) {
-  const catInfo = UPGRADE_CATEGORIES.find(c => c.id === category)!;
-  const isMax = currentLevel >= maxLevel;
+  const cat = UPGRADE_CATEGORIES[category];
+  const maxed = currentLevel >= maxLevel;
+  const canBuy = balance >= nextCost && !maxed;
+  const bonuses = bonusRows(category, currentLevel);
 
   return (
-    <div className="upgradePanel">
-      <div className="upgradeHeader">
-        <div className="levelDisplay">
-          <motion.span className="currentLevel" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-            NÍVEL {currentLevel} / {maxLevel}
-          </motion.span>
-          <motion.div 
-            className="progressBar"
-            initial={{ opacity: 0, scaleX: 0 }}
-            animate={{ opacity: 1, scaleX: currentLevel / maxLevel }}
-            transition={{ duration: 0.6, delay: 0.2, ease: 'easeOut' }}
-          >
-            <motion.div 
-              className="progressFill"
-              style={{ backgroundColor: catInfo.color }}
-            />
-          </motion.div>
+    <article className={styles.upgradePanel} data-category={category}>
+      <div className={styles.illustration}>
+        <span className={styles.serial}>PROJETO Nº {String((Object.keys(UPGRADE_CATEGORIES) as TabId[]).indexOf(category) + 1).padStart(2, '0')}</span>
+        <WorkshopIcon kind={category} />
+        <span className={styles.illustrationTag}>{cat.tag}</span>
+      </div>
+      <div className={styles.details}>
+        <div className={styles.detailHead}>
+          <div><p className={styles.eyebrow}>Melhoria de equipamento</p><h2>{cat.label}</h2></div>
+          <span className={styles.levelBadge}>Nível {currentLevel} / {maxLevel}</span>
         </div>
-        <motion.div 
-          className="nextCost"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-        >
-          {isMax ? (
-            <span className="maxLevel">MÁXIMO</span>
-          ) : (
-            <>
-              <svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 6v6l4 2" />
-              </svg>
-              <span>{nextCost.toLocaleString()}</span>
-            </>
-          )}
-        </motion.div>
+        <p className={styles.description}>{cat.description}</p>
+        <div className={styles.notches} aria-hidden="true">
+          {Array.from({ length: maxLevel }, (_, index) => (
+            <span key={index} data-filled={index < currentLevel} />
+          ))}
+        </div>
+        <p className={styles.statsCaption}>Bônus atuais</p>
+        <dl className={styles.statsGrid}>
+          {bonuses.map(([label, value, suffix]) => (
+            <div key={label}><dt>{label}</dt><dd>{value > 0 && label !== 'Recarga reduzida' ? '+' : ''}{value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}{suffix}</dd></div>
+          ))}
+        </dl>
+        <div className={styles.actions}>
+          {!maxed && <p>Próximo nível <strong><WorkshopIcon kind="coin" /> {nextCost.toLocaleString('pt-BR')}</strong></p>}
+          <button className={styles.primaryButton} onClick={() => onUpgrade(category)} disabled={!canBuy}>
+            {maxed ? 'Nível máximo atingido' : canBuy ? 'Melhorar' : 'Saldo insuficiente'}
+          </button>
+        </div>
       </div>
-
-      <div className="statsGrid">
-        {Object.entries(currentStats).map(([key, value]) => (
-          <motion.div 
-            key={key}
-            className="statCard"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.1 }}
-          >
-            <span className="statLabel">{key.charAt(0).toUpperCase() + key.slice(1)}</span>
-            <span className="statValue" style={{ color: catInfo.color }}>
-              +{value.toFixed(value < 1 ? 2 : 1)}
-            </span>
-          </motion.div>
-        ))}
-      </div>
-
-      <button
-        className={`upgradeBtn ${isMax ? 'disabled' : ''}`}
-        onClick={() => !isMax && onUpgrade(category)}
-        disabled={isMax}
-        aria-disabled={isMax}
-      >
-        {isMax ? 'NÍVEL MÁXIMO ATINGIDO' : 'MELHORAR'}
-      </button>
-
-      <div className="description">
-        <p>{catInfo.description}</p>
-      </div>
-    </div>
+    </article>
   );
 }

@@ -44,14 +44,24 @@
   min-height: 100%;
 }
 
-.hudOverlay {
+.gameTopHud {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 10;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(9px, env(safe-area-inset-left));
+  right: max(9px, env(safe-area-inset-right));
+  z-index: 24;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(5px, 1.15dvh, 10px);
+  pointer-events: none;
+}
+.hudOverlay {
+  min-width: 0;
   display: flex;
+  justify-content: flex-end;
   align-items: flex-start;
   gap: 8px;
+  padding-left: 48px;
 }
 
 .fullscreenBtn {
