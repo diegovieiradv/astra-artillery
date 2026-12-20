@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { BATTLE_ART_IDS, battleArtPath, battleArtTexture } from '../characters/battleArt';
 
 export class PreloadScene extends Phaser.Scene {
   private progressBar!: Phaser.GameObjects.Graphics;
@@ -82,6 +83,9 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('world_bg_mountains', 'maps/world_mountains.svg');
     this.load.image('world_bg_trees', 'maps/world_trees.svg');
     this.load.image('world_bg_crystals', 'maps/world_crystals.svg');
+
+    // Illustrated battle sprites are optional; legacy textures below remain the fallback.
+    for (const id of BATTLE_ART_IDS) this.load.image(battleArtTexture(id), battleArtPath(id));
 
     // Character sprites (all exist in public/characters/)
     this.load.image('char_kai', 'characters/kai.svg');

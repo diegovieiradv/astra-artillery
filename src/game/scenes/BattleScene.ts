@@ -1,11 +1,13 @@
 import * as Phaser from 'phaser';
 import { CHARACTERS } from '../characters/registry';
+import { battleArtTexture } from '../characters/battleArt';
 import { 
   calculateTrajectory, 
   calculateDamage, 
   generateInitialWind,
   getProjectilePhysicsConfig
 } from '../physics/Ballistics';
+import { advanceProjectileCursor } from '../physics/ProjectilePlayback';
 import { damagePlatform, PLATFORM_DURABILITY } from '../physics/ArenaTerrain';
 import { PHYSICS_CONFIG, COMBAT_CONFIG, TURN_CONFIG } from '../config/game';
 import { BattleEndEvent, ShotParams, TrajectoryPoint, TurnPhase, BattleConfig, DamageEvent, CharacterEntity, ProjectileTypeId, ProjectilePhysicsConfig } from '../../types/battle';
@@ -34,6 +36,13 @@ import { ScreenFlash } from '../systems/ScreenFlash';
 import { PauseSystem } from '../systems/PauseSystem';
 import { GamepadManager } from '../../utils/gamepad';
 
+type BattleProjectile = Phaser.GameObjects.Sprite & {
+  owner: 'player' | 'cpu';
+  trajectory: TrajectoryPoint[];
+  cursor: number;
+  checkedSample: number;
+};
+
 interface BattleSceneData {
   playerCharacterId: string;
   cpuCharacterId: string;
@@ -50,10 +59,23 @@ const PLATFORM_PALETTES: Record<string, readonly [number, number, number]> = {
   dark_citadel: [0x483248, 0x75536d, 0xe1a45d],
 };
 
+interface FighterVisual {
+  art: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Ellipse;
+  groundRing: Phaser.GameObjects.Ellipse;
+  recoilUntil: number;
+  hitUntil: number;
+  motionSeed: number;
+  hasCannon: boolean;
+}
+
 export class BattleScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   private cpu!: Phaser.GameObjects.Sprite;
-  private projectile?: Phaser.GameObjects.Sprite;
+  private projectile?: BattleProjectile;
+  private playerVisual?: FighterVisual;
+  private rivalVisual?: FighterVisual;
+  private reduceFighterMotion = false;
   private ground!: Phaser.GameObjects.Rectangle;
   private platforms: Phaser.GameObjects.Rectangle[] = [];
   private platformTiles = new Map<Phaser.GameObjects.Rectangle, {
@@ -145,6 +167,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.reduceFighterMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.createWorld();
     this.createCharacters();
     this.createUI();
@@ -176,6 +199,53 @@ export class BattleScene extends Phaser.Scene {
     this.emitEvent(GAME_EVENTS.WIND_CHANGE, { wind: this.currentWind });
     this.game.events.emit('battle-ready');
     this.startTurn('player');
+  }
+
+  // Keep the existing sprite as the physics body: art dimensions must not change combat.
+  private createFighterVisual(
+    body: Phaser.GameObjects.Sprite, id: string, boss: boolean, localPlayer: boolean
+  ): FighterVisual | undefined {
+    const texture = battleArtTexture(id);
+    if (!this.textures.exists(texture)) return;
+
+    const footWidth = boss ? 132 : 92;
+    const facingColor = localPlayer ? 0xffd278 : 0xf1a5a2;
+    const shadow = this.add.ellipse(body.x, body.y + 2, footWidth, footWidth * 0.24, 0x211725, 0.32).setDepth(2);
+    const groundRing = this.add.ellipse(body.x, body.y + 2, footWidth + 11, footWidth * 0.31)
+      .setStrokeStyle(3, facingColor, 0.75).setDepth(3).setVisible(false);
+    const art = this.add.image(body.x, body.y, texture).setOrigin(0.5, (boss ? 235 : 238) / 256)
+      .setFlipX(body.flipX).setDepth(4);
+    art.setScale(Math.min((boss ? 215 : 153) / art.height, (boss ? 245 : 179) / art.width));
+    body.setVisible(false);
+    const motionSeed = [...id].reduce((sum, ch, index) => sum + ch.charCodeAt(0) * (index + 1), 0) % 17;
+    return { art, shadow, groundRing, recoilUntil: 0, hitUntil: 0, motionSeed, hasCannon: !boss };
+  }
+
+  private updateFighterVisual(
+    visual: FighterVisual | undefined,
+    body: Phaser.GameObjects.Sprite,
+    time: number,
+    localPlayer: boolean,
+  ): void {
+    if (!visual) return;
+    const { art, shadow, groundRing } = visual;
+    const active = localPlayer ? this.currentTurn === 'player' : this.currentTurn === 'cpu';
+    const facing = body.flipX ? -1 : 1;
+    const moving = localPlayer && (
+      this.inputKeys.left.isDown || this.inputKeys.leftArrow.isDown || this.mobileControls.left ||
+      this.inputKeys.right.isDown || this.inputKeys.rightArrow.isDown || this.mobileControls.right
+    );
+    const sway = this.reduceFighterMotion ? 0 :
+      Math.sin(time / (moving ? 74 + visual.motionSeed : 226 + visual.motionSeed * 4)) *
+      (moving ? 4 : 2 + visual.motionSeed * .09);
+    const recoil = this.reduceFighterMotion ? 0 : Math.max(0, (visual.recoilUntil - time) / 185);
+    const hit = this.reduceFighterMotion ? 0 : Math.max(0, (visual.hitUntil - time) / 200);
+    art.setPosition(body.x - facing * (12 * recoil + 7 * hit), body.y + Math.min(sway, 0));
+    art.setFlipX(body.flipX);
+    art.setAngle(facing * (-3.5 * recoil - 4 * hit));
+    art.setAlpha(hit > 0.6 ? 0.72 : 1);
+    shadow.setPosition(body.x, body.y + 2);
+    groundRing.setPosition(body.x, body.y + 2).setVisible(active && this.currentPhase !== 'projectile_flying');
   }
 
   private createWorld(): void {
@@ -269,7 +339,7 @@ export class BattleScene extends Phaser.Scene {
     return terrainHit;
   }
 
-private createCharacters(): void {
+  private createCharacters(): void {
     const arena = getArena(this.levelId);
     const playerChar = CHARACTERS[this.registry.get('playerCharacterId') as string] || CHARACTERS.kai;
     
@@ -295,6 +365,7 @@ private createCharacters(): void {
       .setScale(2)
       .setFlipX(false);
     
+    this.playerVisual = this.createFighterVisual(this.player, playerChar.id, false, true);
     this.physics.add.existing(this.player);
     (this.player.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.ground);
@@ -325,6 +396,7 @@ private createCharacters(): void {
         .setScale(3)
         .setFlipX(true);
       
+      this.rivalVisual = this.createFighterVisual(this.cpu, this.bossEntity.characterId, true, false);
       this.physics.add.existing(this.cpu);
       (this.cpu.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
       this.physics.add.collider(this.cpu, this.ground);
@@ -354,6 +426,7 @@ private createCharacters(): void {
         .setScale(2)
         .setFlipX(true);
       
+      this.rivalVisual = this.createFighterVisual(this.cpu, cpuChar.id, false, false);
       this.physics.add.existing(this.cpu);
       (this.cpu.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
       this.physics.add.collider(this.cpu, this.ground);
@@ -555,15 +628,14 @@ private createCharacters(): void {
     }
     
     this.handleInput(delta);
+    this.updateFighterVisual(this.playerVisual, this.player, time, true);
+    this.updateFighterVisual(this.rivalVisual, this.cpu, time, false);
     this.updateTrajectoryPreview();
     this.updateHUD();
     this.updateProjectile(delta);
     this.updateDamageNumbers(delta);
     this.cameraController.update(delta);
-    
-    if (this.currentPhase === 'projectile_flying' && this.projectile) {
-      this.checkProjectileCollisions();
-    }
+
   }
 
   private handleInput(delta: number): void {
@@ -680,36 +752,47 @@ private createCharacters(): void {
     
     this.trailPoints = [];
     this.projectileTrail.clear();
-    this.showLaunchFlash(origin.x, origin.y);
-    this.projectile = this.add.sprite(origin.x, origin.y, spriteKey)
+    const visual = owner === 'player' ? this.playerVisual : this.rivalVisual;
+    const displayMuzzleX = visual?.hasCannon
+      ? visual.art.x + (visual.art.flipX ? -1 : 1) * visual.art.displayWidth * (106 / 256)
+      : origin.x;
+    this.showLaunchFlash(displayMuzzleX, origin.y);
+    const shot = this.add.sprite(origin.x, origin.y, spriteKey)
       .setScale(scale)
       .setDepth(10);
-    
-    (this.projectile as any).trajectory = trajectory;
-    (this.projectile as any).currentIndex = 0;
-    (this.projectile as any).owner = owner;
-    (this.projectile as any).projectileType = projectileTypeConfig?.id || 'normal';
-    
+    this.projectile = Object.assign(shot, { trajectory, owner, cursor: 0, checkedSample: -1 });
     this.cameraController.followProjectile(this.projectile);
   }
 
   private updateProjectile(delta: number): void {
-    if (!this.projectile || this.currentPhase !== 'projectile_flying') return;
-    
-    const proj = this.projectile as any;
-    const trajectory = proj.trajectory;
-    const index = proj.currentIndex;
-    
-    if (index < trajectory.length) {
-      const point = trajectory[index];
-      this.projectile.x = point.x;
-      this.projectile.y = point.y;
-      this.projectile.rotation = Math.atan2(point.vy, point.vx);
-      this.drawProjectileTrail(point);
-      proj.currentIndex++;
-    } else {
-      this.projectileImpact();
+    const proj = this.projectile;
+    if (!proj || this.currentPhase !== 'projectile_flying') return;
+    const { trajectory } = proj;
+    const target = proj.owner === 'player' ? this.cpuEntity : this.playerEntity;
+    const cursor = advanceProjectileCursor(proj.cursor, delta, PHYSICS_CONFIG.fixedTimeStep);
+    const until = Math.min(trajectory.length - 1, Math.floor(cursor));
+    // Test every crossed physics sample even when rendering misses a frame.
+    for (let i = proj.checkedSample + 1; i <= until; i++) {
+      const sample = trajectory[i];
+      if (this.shotHitsAt(sample, target) || i === trajectory.length - 1) {
+        proj.setPosition(sample.x, sample.y);
+        this.projectileImpact();
+        return;
+      }
     }
+    proj.checkedSample = until;
+    proj.cursor = cursor;
+    const current = trajectory[until];
+    const next = trajectory[until + 1];
+    const blend = cursor - until;
+    const x = Phaser.Math.Linear(current.x, next.x, blend);
+    const y = Phaser.Math.Linear(current.y, next.y, blend);
+    proj.setPosition(x, y);
+    proj.rotation = Math.atan2(
+      Phaser.Math.Linear(current.vy, next.vy, blend),
+      Phaser.Math.Linear(current.vx, next.vx, blend),
+    );
+    this.drawProjectileTrail({ ...current, x, y });
   }
 
   private shotHitsAt(point: TrajectoryPoint, target: CharacterEntity): boolean {
@@ -718,18 +801,6 @@ private createCharacters(): void {
     return this.platforms.some(platform => platform.active &&
       Math.abs(point.x - platform.x) <= platform.width / 2 &&
       Math.abs(point.y - platform.y) <= platform.height / 2);
-  }
-
-  private checkProjectileCollisions(): void {
-    if (!this.projectile) return;
-    const proj = this.projectile as Phaser.GameObjects.Sprite & {
-      owner: 'player' | 'cpu';
-      trajectory: TrajectoryPoint[];
-      currentIndex: number;
-    };
-    const point = proj.trajectory[Math.max(0, proj.currentIndex - 1)];
-    const target = proj.owner === 'player' ? this.cpuEntity : this.playerEntity;
-    if (point && this.shotHitsAt(point, target)) this.projectileImpact();
   }
 
   private showLaunchFlash(x: number, y: number): void {
@@ -760,8 +831,7 @@ private createCharacters(): void {
     
     const impactX = this.projectile.x;
     const impactY = this.projectile.y;
-    const owner = (this.projectile as any).owner;
-    const projectileType = (this.projectile as any).projectileType || 'normal';
+    const { owner } = this.projectile;
     
     const target = owner === 'player' ? this.cpuEntity : this.playerEntity;
     const attacker = owner === 'player' ? this.playerEntity : this.cpuEntity;
@@ -861,6 +931,8 @@ private createCharacters(): void {
   private applyDamage(target: CharacterEntity, damage: number, x: number, y: number): number {
     const applied = Math.min(target.hp, damage);
     target.hp -= applied;
+    const visual = target.id === 'player' ? this.playerVisual : this.rivalVisual;
+    if (visual && applied > 0) visual.hitUntil = this.time.now + 200;
     if (target.id === 'boss' && this.bossEntity) this.bossEntity.hp = target.hp;
     
     const damageText = this.add.text(x, y - 40, `-${damage}`, {
@@ -1133,9 +1205,11 @@ private createCharacters(): void {
   }
 
   private onPlayerShot(): void {
+    if (this.playerVisual) this.playerVisual.recoilUntil = this.time.now + 185;
   }
 
   private onCPUShot(): void {
+    if (this.rivalVisual) this.rivalVisual.recoilUntil = this.time.now + 185;
   }
 
   private onProjectileImpact(): void {

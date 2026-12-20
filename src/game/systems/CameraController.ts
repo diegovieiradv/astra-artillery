@@ -107,7 +107,7 @@ export class CameraController {
     }
     
     const target = this.followTarget as Phaser.GameObjects.Sprite;
-    const lerpFactor = this.config.followSpeed * (delta / 16.67);
+    const lerpFactor = 1 - Math.pow(1 - this.config.followSpeed, Math.min(100, Math.max(0, delta)) / 16.67);
     
     this.currentState.x = Phaser.Math.Linear(this.currentState.x, target.x, lerpFactor);
     this.currentState.y = Phaser.Math.Linear(this.currentState.y, target.y, lerpFactor);
