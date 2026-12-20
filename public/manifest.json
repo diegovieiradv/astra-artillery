@@ -1,27 +1,36 @@
 {
   "name": "Astra Artillery",
-  "short_name": "Astra Artillery",
+  "short_name": "Astra",
   "description": "Jogo web original de artilharia 2D em turnos",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#4ade80",
-  "orientation": "any",
+  "background_color": "#321e31",
+  "theme_color": "#321e31",
+  "orientation": "landscape",
   "icons": [
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
-  "categories": ["games", "entertainment"],
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "screenshots": [],
   "shortcuts": [
     {
@@ -29,14 +38,27 @@
       "short_name": "Jogar",
       "description": "Iniciar nova partida",
       "url": "/characters",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Oficina",
       "short_name": "Oficina",
       "description": "Abrir oficina de melhorias",
       "url": "/workshop",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
-  ]
+  ],
+  "id": "/",
+  "scope": "/",
+  "lang": "pt-BR"
 }

@@ -1,6 +1,6 @@
 .page {
   min-height: 100vh;
-  background: #0f172a;
+  background: var(--astra-ink);
   display: flex;
   flex-direction: column;
 }
@@ -14,6 +14,7 @@
 
 .gameContainer {
   flex: 1;
+  min-height: 100dvh;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -21,13 +22,23 @@
 }
 
 .canvasWrapper {
-  flex: 1;
-  position: relative;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
 }
 
+.arenaArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 .canvas {
+  position: relative;
   width: 100%;
   height: 100%;
   min-height: 100%;
@@ -49,10 +60,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(15, 23, 42, 0.7);
-  border: 1px solid #334155;
+  background: rgba(47, 28, 45, 0.7);
+  border: 1px solid #a4716a;
   border-radius: 8px;
-  color: #94a3b8;
+  color: #f4dcbb;
   cursor: pointer;
   transition: all 0.2s ease;
   pointer-events: auto;
@@ -60,9 +71,9 @@
 }
 
 .fullscreenBtn:hover {
-  background: rgba(30, 41, 59, 0.9);
+  background: rgba(72, 44, 65, 0.9);
   color: #f8fafc;
-  border-color: #4ade80;
+  border-color: #ffcf73;
 }
 
 .fullscreenBtn svg {
@@ -77,7 +88,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(15, 23, 42, 0.95);
+  background: rgba(47, 28, 45, 0.95);
   z-index: 100;
   padding: 2rem;
   text-align: center;
@@ -87,7 +98,7 @@
 .orientationOverlay svg {
   width: 80px;
   height: 80px;
-  color: #4ade80;
+  color: #ffcf73;
   margin-bottom: 1.5rem;
   animation: rotateHint 2s ease-in-out infinite;
 }
@@ -107,7 +118,7 @@
 }
 
 .orientationOverlay p {
-  color: #94a3b8;
+  color: #f4dcbb;
   font-size: 1rem;
   max-width: 280px;
 }
@@ -118,15 +129,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(15, 23, 42, 0.95);
+  background: rgba(47, 28, 45, 0.95);
   z-index: 200;
   padding: 2rem;
   animation: fadeIn 0.3s ease-out;
 }
 
 .resultsCard {
-  background: #1e293b;
-  border: 1px solid #334155;
+  background: var(--astra-plum);
+  border: 1px solid #a4716a;
   border-radius: 20px;
   padding: 3rem 2rem;
   max-width: 400px;
@@ -147,8 +158,8 @@
 }
 
 .resultIcon.victory {
-  background: rgba(74, 222, 128, 0.2);
-  color: #4ade80;
+  background: rgba(255, 207, 115, 0.2);
+  color: #ffcf73;
 }
 
 .resultIcon.defeat {
@@ -162,11 +173,11 @@
   margin-bottom: 0.5rem;
 }
 
-.resultTitle.victory { color: #4ade80; }
+.resultTitle.victory { color: #ffcf73; }
 .resultTitle.defeat { color: #ef4444; }
 
 .resultSubtitle {
-  color: #94a3b8;
+  color: #f4dcbb;
   margin-bottom: 2rem;
   line-height: 1.6;
 }
@@ -177,7 +188,7 @@
   gap: 2rem;
   margin-bottom: 2rem;
   padding: 1.5rem;
-  background: rgba(15, 23, 42, 0.5);
+  background: rgba(47, 28, 45, 0.5);
   border-radius: 12px;
 }
 
@@ -191,7 +202,7 @@
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: #64748b;
+  color: #ecc9a0;
 }
 
 .statValue {
@@ -222,24 +233,24 @@
 }
 
 .btnPrimary {
-  background: linear-gradient(135deg, #4ade80, #22c55e);
-  color: #0f172a;
+  background: linear-gradient(135deg, #ffcf73, #e99a54);
+  color: var(--astra-ink);
 }
 
 .btnPrimary:hover {
-  background: linear-gradient(135deg, #22c55e, #16a34a);
+  background: linear-gradient(135deg, #e99a54, #c8693e);
   transform: translateY(-2px);
 }
 
 .btnSecondary {
-  background: rgba(30, 41, 59, 0.8);
+  background: rgba(72, 44, 65, 0.8);
   color: #f8fafc;
-  border: 1px solid #334155;
+  border: 1px solid #a4716a;
 }
 
 .btnSecondary:hover {
-  background: rgba(51, 65, 85, 0.9);
-  border-color: #4ade80;
+  background: rgba(99, 60, 76, 0.9);
+  border-color: #ffcf73;
 }
 
 .debugInfo {
@@ -249,8 +260,8 @@
 }
 
 .debugInfo details {
-  background: #1e293b;
-  border: 1px solid #334155;
+  background: var(--astra-plum);
+  border: 1px solid #a4716a;
   border-radius: 8px;
   padding: 0.5rem;
 }
@@ -284,3 +295,12 @@
 @media (prefers-reduced-motion: reduce) {
   .orientationOverlay svg, .resultIcon { animation: none; }
 }
+.engineCard {
+  margin: 24px; padding: 22px; text-align: center;
+  background: var(--astra-paper); color: var(--astra-ink);
+  border: 3px solid var(--astra-ink); border-radius: 20px;
+  box-shadow: 0 6px 0 var(--astra-rust);
+}
+.engineCard h1 { font-size: 1.5rem; }
+.engineCard p { margin: 8px 0 14px; }
+.engineCard button { margin: 4px; }

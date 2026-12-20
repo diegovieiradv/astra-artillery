@@ -1,15 +1,15 @@
 import * as Phaser from 'phaser';
-import { PHYSICS_CONFIG, COMBAT_CONFIG, TURN_CONFIG } from './game';
+import { PHYSICS_CONFIG } from './game';
 
 export const GAME_WIDTH = 1920;
 export const GAME_HEIGHT = 1080;
 export const GAME_SCALE_MODE = Phaser.Scale.FIT;
-export const GAME_BACKGROUND_COLOR = '#87ceeb';
 
-export function createGameConfig(canvas: HTMLCanvasElement): Phaser.Types.Core.GameConfig {
+export function createGameConfig(parent: HTMLElement): Phaser.Types.Core.GameConfig {
   return {
-    type: Phaser.WEBGL,
-    canvas,
+    // Let Phaser own its canvas so AUTO can fall back to Canvas 2D.
+    type: Phaser.AUTO,
+    parent,
     width: GAME_WIDTH,
     height: GAME_HEIGHT,
     scale: {
@@ -26,7 +26,7 @@ export function createGameConfig(canvas: HTMLCanvasElement): Phaser.Types.Core.G
         height: 2160,
       },
     },
-    backgroundColor: GAME_BACKGROUND_COLOR,
+    transparent: true,
     physics: {
       default: 'arcade',
       arcade: {
@@ -43,11 +43,6 @@ export function createGameConfig(canvas: HTMLCanvasElement): Phaser.Types.Core.G
       target: 60,
       forceSetTimeOut: false,
       smoothStep: true,
-    },
-    callbacks: {
-      postBoot: (game: Phaser.Game) => {
-        game.events.emit('game-ready');
-      },
     },
     dom: {
       createContainer: true,

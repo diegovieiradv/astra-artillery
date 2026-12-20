@@ -7,9 +7,10 @@ import {
   getProjectilePhysicsConfig
 } from '../physics/Ballistics';
 import { PHYSICS_CONFIG, COMBAT_CONFIG, TURN_CONFIG } from '../config/game';
-import { ShotParams, TurnPhase, BattleConfig, DamageEvent, CharacterEntity, ProjectileTypeId, ProjectilePhysicsConfig } from '../../types/battle';
+import { BattleEndEvent, ShotParams, TurnPhase, BattleConfig, DamageEvent, CharacterEntity, ProjectileTypeId, ProjectilePhysicsConfig } from '../../types/battle';
 import { GAME_EVENTS } from '../config/phaser';
 import { getArena, ArenaDef } from '../maps/arenas';
+import { LEVELS } from '../data/levels';
 import { 
   BossEntity, 
   BossConfig, 
@@ -19,6 +20,7 @@ import {
   checkPhaseTransition, 
   applyEnvironmentChange,
   createBossEntity,
+  getBossArchetype,
   VERDANT_GUARDIAN_CONFIG,
   VERDANT_GUARDIAN_SPECIAL_ATTACKS
 } from '../systems/BossSystem';
@@ -74,12 +76,16 @@ export class BattleScene extends Phaser.Scene {
   private difficulty: 'easy' | 'normal' | 'hard' = 'normal';
   private levelId = 'arena_1';
   
-  private inputKeys!: { left: Phaser.Input.Keyboard.Key; right: Phaser.Input.Keyboard.Key; up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key; space: Phaser.Input.Keyboard.Key; shift: Phaser.Input.Keyboard.Key };
+  private inputKeys!: Record<'left' | 'right' | 'up' | 'down' | 'space' | 'leftArrow' | 'rightArrow' | 'upArrow' | 'downArrow', Phaser.Input.Keyboard.Key>;
   private mobileControls: { left: boolean; right: boolean; angleUp: boolean; angleDown: boolean; fire: boolean; ability: boolean } = { left: false, right: false, angleUp: false, angleDown: false, fire: false, ability: false };
   
   private aiThinking = false;
   private turnTimer?: Phaser.Time.TimerEvent;
   private battleEnded = false;
+  private playerDamageDealt = 0;
+  private cpuDamageDealt = 0;
+  private movementOrigin = 0;
+  private mobileAbilityDown = false;
   
   private isBossBattle = false;
   private bossConfig?: BossConfig;
@@ -100,22 +106,25 @@ export class BattleScene extends Phaser.Scene {
   }
 
   init(data: BattleSceneData): void {
+    this.battleEnded = false;
+    this.playerDamageDealt = 0;
+    this.cpuDamageDealt = 0;
+    this.turnNumber = 1;
+    this.isCharging = false;
+    this.bossEntity = undefined;
     this.levelId = data.levelId || 'arena_1';
     this.difficulty = data.difficulty || 'normal';
     
-    const level = this.getLevelConfig(this.levelId);
-    this.isBossBattle = level?.isBoss || false;
-    this.bossConfig = level?.bossConfig;
-    
-    if (this.isBossBattle && this.bossConfig) {
-      const arena = getArena(this.levelId);
-      this.bossEntity = createBossEntity(this.bossConfig, arena);
-    }
-  }
+    const level = LEVELS.find(({ arenaId }) => arenaId === this.levelId);
+    this.isBossBattle = !!level?.isBoss;
+    this.bossConfig = level?.bossConfig ? {
+      ...level.bossConfig,
+      specialAttacks: level.bossConfig.id === 'verdant_guardian' ? VERDANT_GUARDIAN_SPECIAL_ATTACKS : {},
+    } : undefined;
 
-  private getLevelConfig(arenaId: string) {
-    const { LEVELS } = require('../data/levels');
-    return LEVELS.find((l: any) => l.arenaId === arenaId);
+    if (this.isBossBattle && this.bossConfig) {
+      this.bossEntity = createBossEntity(this.bossConfig, getArena(this.levelId));
+    }
   }
 
   create(): void {
@@ -157,13 +166,7 @@ export class BattleScene extends Phaser.Scene {
     
     this.cameras.main.setBounds(0, 0, 1920, 1080);
     
-    if (this.textures.exists(arena.backgroundKey)) {
-      this.add.image(960, 540, arena.backgroundKey).setDisplaySize(1920, 1080).setDepth(-1);
-    } else {
-      this.cameras.main.setBackgroundColor('#87ceeb');
-    }
-    
-    this.ground = this.add.rectangle(960, arena.groundY + 80, 1920, 200, 0x37474f).setOrigin(0.5, 0);
+    this.ground = this.add.rectangle(960, Math.min(arena.groundY, 940), 1920, 200, 0x37474f).setOrigin(0.5, 0);
     this.physics.add.existing(this.ground, true);
     this.ground.setVisible(false);
     
@@ -183,8 +186,8 @@ private createCharacters(): void {
       id: 'player',
       characterId: playerChar.id,
       name: playerChar.name,
-      hp: Math.floor(playerChar.stats.health * 100),
-      maxHp: Math.floor(playerChar.stats.health * 100),
+      hp: Math.floor(playerChar.stats.health),
+      maxHp: Math.floor(playerChar.stats.health),
       x: arena.playerStartX,
       y: arena.startY,
       facing: 'right',
@@ -226,7 +229,7 @@ private createCharacters(): void {
         phaseSpecialCooldowns: {},
       };
       
-      this.cpu = this.add.sprite(this.cpuEntity.x, this.cpuEntity.y, `char_${this.bossEntity.characterId}`)
+      this.cpu = this.add.sprite(this.cpuEntity.x, this.cpuEntity.y, `char_${getBossArchetype(this.bossEntity.characterId).id}`)
         .setOrigin(0.5, 1)
         .setScale(3)
         .setFlipX(true);
@@ -246,8 +249,8 @@ private createCharacters(): void {
         id: 'cpu',
         characterId: cpuChar.id,
         name: cpuChar.name,
-        hp: Math.floor(cpuChar.stats.health * 100),
-        maxHp: Math.floor(cpuChar.stats.health * 100),
+        hp: Math.floor(cpuChar.stats.health),
+        maxHp: Math.floor(cpuChar.stats.health),
         x: arena.cpuStartX,
         y: arena.startY,
         facing: 'left',
@@ -329,7 +332,7 @@ private createCharacters(): void {
     const victoryText = this.add.text(cam.width / 2, cam.height / 2 - 50, 'VITÓRIA!', {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '48px',
-      color: '#4ade80',
+      color: '#ffd685',
       fontStyle: 'bold',
       stroke: '#000000',
       strokeThickness: 4,
@@ -360,7 +363,7 @@ private createCharacters(): void {
   private createHUD(): void {
     const cam = this.cameras.main;
     
-    this.add.rectangle(cam.width / 2, cam.height - 60, cam.width, 120, 0x0f172a, 0.85).setScrollFactor(0);
+    this.add.rectangle(cam.width / 2, cam.height - 60, cam.width, 120, 0x4b2b3b, 0.95).setScrollFactor(0);
     
     this.add.text(30, cam.height - 100, `VENTO: ${this.currentWind >= 0 ? '→' : '←'} ${Math.abs(this.currentWind).toFixed(1)}`, {
       fontFamily: 'system-ui, sans-serif',
@@ -382,8 +385,8 @@ private createCharacters(): void {
       color: '#f8fafc',
     }).setScrollFactor(0).setName('angleText');
     
-    this.add.rectangle(250, cam.height - 60, 200, 24, 0x334155).setScrollFactor(0).setOrigin(0, 0.5);
-    this.add.rectangle(250, cam.height - 60, 200 * (this.playerPower / 100), 24, 0x4ade80).setScrollFactor(0).setOrigin(0, 0.5).setName('powerBarFill');
+    this.add.rectangle(250, cam.height - 60, 200, 24, 0x784950).setScrollFactor(0).setOrigin(0, 0.5);
+    this.add.rectangle(250, cam.height - 60, 200 * (this.playerPower / 100), 24, 0xffca72).setScrollFactor(0).setOrigin(0, 0.5).setName('powerBarFill');
     this.add.text(250, cam.height - 60, `${this.playerPower}%`, {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '16px',
@@ -397,6 +400,11 @@ private createCharacters(): void {
     }).setScrollFactor(0).setOrigin(1, 0.5);
   }
 
+  private playSfx(key: string, config: Phaser.Types.Sound.SoundConfig): void {
+    // Optional audio placeholders must not prevent a turn or a shot from completing.
+    if (this.cache.audio.exists(key)) this.sound.play(key, config);
+  }
+
   private createInput(): void {
     this.inputKeys = this.input.keyboard!.addKeys({
       left: Phaser.Input.Keyboard.KeyCodes.A,
@@ -404,7 +412,10 @@ private createCharacters(): void {
       up: Phaser.Input.Keyboard.KeyCodes.W,
       down: Phaser.Input.Keyboard.KeyCodes.S,
       space: Phaser.Input.Keyboard.KeyCodes.SPACE,
-      shift: Phaser.Input.Keyboard.KeyCodes.SHIFT,
+      leftArrow: Phaser.Input.Keyboard.KeyCodes.LEFT,
+      rightArrow: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+      upArrow: Phaser.Input.Keyboard.KeyCodes.UP,
+      downArrow: Phaser.Input.Keyboard.KeyCodes.DOWN,
     }) as any;
     
     this.input.keyboard!.on('keydown-SHIFT', () => this.useAbility());
@@ -422,7 +433,7 @@ private createCharacters(): void {
     this.events.on(GAME_EVENTS.PLAYER_SHOT, this.onPlayerShot, this);
     this.events.on(GAME_EVENTS.CPU_SHOT, this.onCPUShot, this);
     this.events.on(GAME_EVENTS.PROJECTILE_IMPACT, this.onProjectileImpact, this);
-    this.events.on(GAME_EVENTS.BATTLE_END, this.onBattleEnd, this);
+    this.events.on(GAME_EVENTS.CHARACTER_KO, this.onCharacterKO, this);
     this.events.on('shutdown', () => {
       this.pauseSystem.destroy();
       this.gamepadManager.destroy();
@@ -436,6 +447,11 @@ private createCharacters(): void {
 
   update(time: number, delta: number): void {
     if (this.battleEnded || this.pauseSystem.isPaused()) return;
+    this.playerEntity.x = this.player.x;
+    this.playerEntity.y = this.player.y;
+    this.cpuEntity.x = this.cpu.x;
+    this.cpuEntity.y = this.cpu.y;
+    if (this.bossEntity) { this.bossEntity.x = this.cpu.x; this.bossEntity.y = this.cpu.y; }
     
     if (this.isBossBattle && this.bossEntity) {
       updateBossCooldowns(this.bossEntity, delta);
@@ -459,32 +475,36 @@ private createCharacters(): void {
   }
 
   private handleInput(delta: number): void {
-    if (this.currentTurn !== 'player' || this.currentPhase === 'projectile_flying') return;
+    if (this.currentTurn !== 'player' || (this.currentPhase !== 'aiming' && this.currentPhase !== 'charging')) return;
     
     const moveSpeed = COMBAT_CONFIG.moveSpeed * (delta / 1000);
     const maxMove = COMBAT_CONFIG.maxMoveDistance;
     let moved = false;
     
-    if (this.inputKeys.left.isDown || this.mobileControls.left) {
+    const moveLeft = this.inputKeys.left.isDown || this.inputKeys.leftArrow.isDown || this.mobileControls.left;
+    if (moveLeft) {
       this.moveCharacter(this.playerEntity, this.player, -moveSpeed, maxMove);
       moved = true;
     }
-    if (this.inputKeys.right.isDown || this.mobileControls.right) {
+    if (this.inputKeys.right.isDown || this.inputKeys.rightArrow.isDown || this.mobileControls.right) {
       this.moveCharacter(this.playerEntity, this.player, moveSpeed, maxMove);
       moved = true;
     }
     if (moved) {
-      this.playerEntity.facing = (this.inputKeys.left.isDown || this.mobileControls.left) ? 'left' : 'right';
+      this.playerEntity.facing = moveLeft ? 'left' : 'right';
       this.player.setFlipX(this.playerEntity.facing === 'left');
     }
     
-    if (this.inputKeys.up.isDown || this.mobileControls.angleUp) {
+    if (this.inputKeys.up.isDown || this.inputKeys.upArrow.isDown || this.mobileControls.angleUp) {
       this.playerAngle = Phaser.Math.Clamp(this.playerAngle + COMBAT_CONFIG.angleAdjustRate, 0, 180);
     }
-    if (this.inputKeys.down.isDown || this.mobileControls.angleDown) {
+    if (this.inputKeys.down.isDown || this.inputKeys.downArrow.isDown || this.mobileControls.angleDown) {
       this.playerAngle = Phaser.Math.Clamp(this.playerAngle - COMBAT_CONFIG.angleAdjustRate, 0, 180);
     }
     
+    if (this.mobileControls.ability && !this.mobileAbilityDown) this.useAbility();
+    this.mobileAbilityDown = this.mobileControls.ability;
+
     if (this.inputKeys.space.isDown || this.mobileControls.fire) {
       if (!this.isCharging && this.currentPhase === 'aiming') {
         this.startCharging();
@@ -497,7 +517,7 @@ private createCharacters(): void {
   }
 
   private moveCharacter(entity: CharacterEntity, sprite: Phaser.GameObjects.Sprite, deltaX: number, maxDistance: number): void {
-    const newX = Phaser.Math.Clamp(entity.x + deltaX, 50, 1870);
+    const newX = Phaser.Math.Clamp(entity.x + deltaX, Math.max(50, this.movementOrigin - maxDistance), Math.min(1870, this.movementOrigin + maxDistance));
     const distance = Math.abs(newX - entity.x);
     
     if (distance > 0) {
@@ -511,7 +531,7 @@ private createCharacters(): void {
     this.chargeStartTime = this.time.now;
     this.currentPhase = 'charging';
     this.emitEvent(GAME_EVENTS.PHASE_CHANGE, { phase: 'charging' });
-    this.sound.play('sfx_power_charge', { volume: 0.3, loop: true });
+    this.playSfx('sfx_power_charge', { volume: 0.3, loop: true });
   }
 
   private continueCharging(delta: number): void {
@@ -530,8 +550,8 @@ private createCharacters(): void {
     const projectileTypeConfig = getProjectileType(this.playerEntity.projectileType || 'normal');
     
     // Play launch sound based on projectile type
-    const launchSfx = projectileTypeConfig?.audio?.launchSfx || 'sfx_fire';
-    this.sound.play(launchSfx, { volume: 0.5 });
+    const launchSfx = projectileTypeConfig?.audio?.launchSfx;
+    this.playSfx(launchSfx && this.cache.audio.exists(launchSfx) ? launchSfx : 'sfx_shot', { volume: 0.5 });
     
     const params: ShotParams = {
       angle: this.playerAngle,
@@ -596,15 +616,16 @@ private createCharacters(): void {
   private checkProjectileCollisions(): void {
     if (!this.projectile) return;
     
-    const arena = getArena(this.levelId);
     const proj = this.projectile as any;
     const trajectory = proj.trajectory;
-    const index = proj.currentIndex;
+    const index = Math.max(0, proj.currentIndex - 1);
     
     if (index < trajectory.length) {
       const point = trajectory[index];
       
-      if (point.y >= arena.groundY) {
+      const target = proj.owner === 'player' ? this.cpuEntity : this.playerEntity;
+      const targetHit = Phaser.Math.Distance.Between(point.x, point.y, target.x, target.y - 30) < 36;
+      if (targetHit || point.y >= this.ground.y || point.x < -20 || point.x > 1940) {
         this.projectileImpact();
         return;
       }
@@ -631,15 +652,16 @@ private createCharacters(): void {
     
     const target = owner === 'player' ? this.cpuEntity : this.playerEntity;
     const attacker = owner === 'player' ? this.playerEntity : this.cpuEntity;
-    const attackerChar = CHARACTERS[attacker.characterId];
+    const attackerChar = CHARACTERS[attacker.characterId] ?? getBossArchetype(attacker.characterId);
+    const targetChar = CHARACTERS[target.characterId] ?? getBossArchetype(target.characterId);
     
-    const distance = Phaser.Math.Distance.Between(impactX, impactY, target.x, target.y);
+    const distance = Phaser.Math.Distance.Between(impactX, impactY, target.x, target.y - 22);
     const damage = calculateDamage(
       distance,
       COMBAT_CONFIG.explosionRadius,
       COMBAT_CONFIG.baseDamage,
       attackerChar.stats.attack,
-      CHARACTERS[target.characterId].stats.defense
+      targetChar.stats.defense
     );
     
     const impactSize = this.impactEffects.getImpactSize(damage, COMBAT_CONFIG.baseDamage * 2);
@@ -648,7 +670,7 @@ private createCharacters(): void {
     const damageType = this.impactEffects.getDamageType(isCritical, isMiss, false);
     
     this.impactEffects.createImpact(impactX, impactY, impactSize, damageType, damage > 0 ? damage : undefined);
-    this.sound.play('sfx_explosion', { volume: 0.6 });
+    this.playSfx('sfx_explosion', { volume: 0.6 });
     this.cameraController.shake(impactSize === 'massive' ? 'heavy' : impactSize === 'large' ? 'medium' : 'light');
     
     if (damage > 0) {
@@ -658,7 +680,9 @@ private createCharacters(): void {
         this.screenFlash.flashDamage();
       }
       
-      this.applyDamage(target, damage, impactX, impactY);
+      const applied = this.applyDamage(target, damage, impactX, impactY);
+      if (owner === 'player') this.playerDamageDealt += applied;
+      else this.cpuDamageDealt += applied;
       
       const feedbackData: FeedbackData = {
         damage,
@@ -683,6 +707,7 @@ private createCharacters(): void {
     this.projectile = undefined;
     this.currentPhase = 'resolving';
     this.emitEvent(GAME_EVENTS.PROJECTILE_IMPACT, { x: impactX, y: impactY, damage, target: target.id });
+    if (target.hp === 0) this.emitEvent(GAME_EVENTS.CHARACTER_KO, { characterId: target.id });
     
     this.time.delayedCall(500, () => {
       this.cameraController.returnToDefault();
@@ -717,8 +742,10 @@ private createCharacters(): void {
     }
   }
 
-  private applyDamage(target: CharacterEntity, damage: number, x: number, y: number): void {
-    target.hp = Math.max(0, target.hp - damage);
+  private applyDamage(target: CharacterEntity, damage: number, x: number, y: number): number {
+    const applied = Math.min(target.hp, damage);
+    target.hp -= applied;
+    if (target.id === 'boss' && this.bossEntity) this.bossEntity.hp = target.hp;
     
     const damageText = this.add.text(x, y - 40, `-${damage}`, {
       fontFamily: 'system-ui, sans-serif',
@@ -738,12 +765,10 @@ private createCharacters(): void {
     });
     
     this.damageNumbers.push(damageText);
-    this.sound.play('sfx_hit', { volume: 0.5 });
+    this.playSfx('sfx_hit', { volume: 0.5 });
     this.emitEvent(GAME_EVENTS.DAMAGE_DEALT, { target: target.id, damage });
     
-    if (target.hp <= 0) {
-      this.emitEvent(GAME_EVENTS.CHARACTER_KO, { characterId: target.id });
-    }
+    return applied;
   }
 
   private updateDamageNumbers(delta: number): void {
@@ -803,8 +828,9 @@ private createCharacters(): void {
   }
 
   private startTurn(who: 'player' | 'cpu'): void {
+    if (this.battleEnded) return;
     this.currentTurn = who;
-    this.currentPhase = who === 'player' ? 'aiming' : 'aiming';
+    this.currentPhase = 'aiming';
     this.emitEvent(GAME_EVENTS.TURN_START, { turn: who, turnNumber: this.turnNumber });
     
     if (who === 'cpu') {
@@ -812,6 +838,8 @@ private createCharacters(): void {
       const thinkTime = TURN_CONFIG.aiThinkingTime[this.difficulty];
       this.time.delayedCall(thinkTime, () => this.executeCPUTurn());
     } else {
+      this.movementOrigin = this.playerEntity.x;
+      this.playerEntity.abilityCooldown = Math.max(0, this.playerEntity.abilityCooldown - 1);
       this.playerPower = 50;
       this.playerAngle = this.playerEntity.facing === 'right' ? 45 : 135;
     }
@@ -823,29 +851,40 @@ private createCharacters(): void {
   }
 
   private onTurnEnd(): void {
+    if (this.battleEnded) return;
     if (this.turnTimer) this.turnTimer.remove();
     
     if (this.currentTurn === 'player') {
       this.currentTurn = 'cpu';
-      this.turnNumber++;
       this.currentWind = calculateWindChange(this.currentWind, this.config);
       this.emitEvent(GAME_EVENTS.WIND_CHANGE, { wind: this.currentWind });
       this.time.delayedCall(1000, () => this.startTurn('cpu'));
     } else {
+      if (this.turnNumber >= TURN_CONFIG.maxTurns) {
+        const playerHealth = this.playerEntity.hp / this.playerEntity.maxHp;
+        const rivalHealth = this.cpuEntity.hp / this.cpuEntity.maxHp;
+        this.endBattle(playerHealth === rivalHealth ? 'draw' : playerHealth > rivalHealth ? 'player' : 'cpu');
+        return;
+      }
+      this.turnNumber++;
       this.currentTurn = 'player';
       this.time.delayedCall(1000, () => this.startTurn('player'));
     }
   }
 
   private forceEndTurn(): void {
+    if (this.battleEnded || this.currentPhase === 'projectile_flying' || this.currentPhase === 'resolving') return;
     if (this.currentTurn === 'player' && this.isCharging) {
       this.releaseShot();
     } else if (this.currentTurn === 'cpu' && this.aiThinking) {
       this.executeCPUTurn();
+    } else {
+      this.emitEvent(GAME_EVENTS.TURN_END);
     }
   }
 
   private executeCPUTurn(): void {
+    if (this.battleEnded || this.currentTurn !== 'cpu' || !this.aiThinking) return;
     this.aiThinking = false;
     
     if (this.isBossBattle && this.bossEntity && this.bossConfig) {
@@ -875,9 +914,10 @@ private createCharacters(): void {
     const accuracy = TURN_CONFIG.aiAccuracy[this.difficulty];
     
     const dx = this.playerEntity.x - this.cpuEntity.x;
-    const baseAngle = Math.atan2(-1, dx > 0 ? 1 : -1) * (180 / Math.PI);
-    const cpuAngle = baseAngle + (Math.random() - 0.5) * 30 * accuracy * 10;
-    const cpuPower = 40 + Math.random() * 40;
+    const baseAngle = dx >= 0 ? 45 : 135;
+    const cpuAngle = baseAngle + (Math.random() - 0.5) * 48 * accuracy;
+    const distancePower = Math.sqrt(Math.abs(dx) * PHYSICS_CONFIG.gravity) / PHYSICS_CONFIG.baseProjectileSpeed;
+    const cpuPower = Phaser.Math.Clamp(distancePower + 4 + (Math.random() - 0.5) * 50 * accuracy, 10, 100);
     
     const params: ShotParams = {
       angle: Phaser.Math.Clamp(cpuAngle, 10, 170),
@@ -898,7 +938,7 @@ private createCharacters(): void {
     
     const cam = this.cameras.main;
     
-    this.sound.play('sfx_ability', { volume: 0.8 });
+    this.playSfx('sfx_ability', { volume: 0.8 });
     this.cameraController.shake('boss');
     this.cameraController.zoomTo('special', 300);
     
@@ -975,31 +1015,6 @@ private createCharacters(): void {
     });
   }
 
-  private onBattleEnd(data: { winner: 'player' | 'cpu' }): void {
-    this.battleEnded = true;
-    
-    if (data.winner === 'player') {
-      if (this.isBossBattle) {
-        this.contextualFeedback.triggerBossDefeated();
-        this.screenFlash.flashBoss();
-      } else {
-        this.contextualFeedback.triggerVictory();
-        this.screenFlash.flashVictory();
-      }
-      
-      this.time.delayedCall(1500, () => {
-        this.rewardAnimations.animateRewardSequence(100, 50, 2, 0, 500, () => {
-          this.scene.pause();
-          this.emitEvent(GAME_EVENTS.BATTLE_END, data);
-        });
-      });
-    } else {
-      this.screenFlash.flashDefeat();
-      this.scene.pause();
-      this.emitEvent(GAME_EVENTS.BATTLE_END, data);
-    }
-  }
-
   private useAbility(): void {
     if (this.currentTurn !== 'player' || this.playerEntity.abilityCooldown > 0) return;
     
@@ -1007,7 +1022,7 @@ private createCharacters(): void {
     const ability = char.specialAbility;
     
     this.playerEntity.abilityCooldown = ability.cooldown;
-    this.sound.play('sfx_ability', { volume: 0.6 });
+    this.playSfx('sfx_ability', { volume: 0.6 });
     this.emitEvent(GAME_EVENTS.ABILITY_USED, { abilityId: ability.id, characterId: char.id });
   }
 
@@ -1021,25 +1036,31 @@ private createCharacters(): void {
     return this.pauseSystem.isPaused();
   }
 
-  private onCharacterKO(data: { characterId: string }): void {
-    if (data.characterId === 'player') {
-      this.endBattle('cpu');
-    } else if (data.characterId === 'cpu' || data.characterId === 'boss') {
-      if (this.isBossBattle) {
-        this.showBossVictory();
-        this.time.delayedCall(3000, () => {
-          this.endBattle('player');
-        });
-      } else {
-        this.endBattle('player');
-      }
-    }
+  private onCharacterKO({ characterId }: { characterId: string }): void {
+    this.endBattle(characterId === 'player' ? 'cpu' : 'player');
   }
 
-  private endBattle(winner: 'player' | 'cpu'): void {
+  private endBattle(winner: BattleEndEvent['winner']): void {
+    if (this.battleEnded) return;
     this.battleEnded = true;
-    this.emitEvent(GAME_EVENTS.BATTLE_END, { winner });
+    this.turnTimer?.remove();
+    this.sound.stopByKey('sfx_power_charge');
+    if (winner === 'player') this.screenFlash.flashVictory();
+    else if (winner === 'cpu') this.screenFlash.flashDefeat();
+
+    const result: BattleEndEvent = {
+      winner,
+      turnsPlayed: this.turnNumber,
+      playerDamageDealt: this.playerDamageDealt,
+      cpuDamageDealt: this.cpuDamageDealt,
+    };
+    // The scene publishes the terminal result only once, after showing the final impact.
+    this.time.delayedCall(650, () => {
+      this.scene.pause();
+      this.game.events.emit(GAME_EVENTS.BATTLE_END, result);
+    });
   }
+
 }
 
 function calculateWindChange(currentWind: number, config: BattleConfig): number {

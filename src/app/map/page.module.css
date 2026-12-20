@@ -1,102 +1,18 @@
 .page {
-  position: relative;
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden;
-  background: #1a0f00;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 55% 0%, #78557e, transparent 65%), linear-gradient(165deg,#382749,#251722);
+  color: var(--astra-paper); padding: clamp(10px, 2vw, 30px);
 }
-
-.loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  gap: 1rem;
-  color: #d4a574;
+.inner { max-width: min(1390px, calc(150dvh - 86px)); margin: 0 auto; }
+.header { display: flex; align-items: center; gap: clamp(8px, 2vw, 25px); margin: 0 0 12px; }
+.header h1 { font-size: clamp(1.35rem, 3.7vw, 2.85rem); line-height: 1.05; font-weight: 950; text-shadow: 0 3px #2c1c35; }
+.header :global(.astra-kicker) { color: #ffdc9a; }
+.hero {
+  margin-left: auto; background: #fff0cb; color: var(--astra-ink);
+  border: 2px solid var(--astra-ink); border-radius: 10px; padding: 4px 10px; font-size: .84rem;
 }
-
-.spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid #3d2510;
-  border-top-color: #f97316;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* Floating back button */
-.backBtn {
-  position: fixed;
-  top: 16px;
-  left: 16px;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  color: #f8fafc;
-  background: rgba(26, 15, 0, 0.7);
-  border: 1px solid rgba(249, 115, 22, 0.3);
-  backdrop-filter: blur(4px);
-  text-decoration: none;
-  transition: all 0.2s ease;
-}
-
-.backBtn:hover {
-  color: #f97316;
-  background: rgba(26, 15, 0, 0.9);
-  border-color: #f97316;
-}
-
-.backBtn svg {
-  width: 22px;
-  height: 22px;
-}
-
-/* Floating character change button */
-.changeCharBtn {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  color: #f8fafc;
-  background: rgba(26, 15, 0, 0.7);
-  border: 1px solid rgba(249, 115, 22, 0.3);
-  backdrop-filter: blur(4px);
-  transition: all 0.2s ease;
-  cursor: pointer;
-}
-
-.changeCharBtn:hover {
-  color: #f97316;
-  background: rgba(26, 15, 0, 0.9);
-  border-color: #f97316;
-}
-
-.changeCharBtn svg {
-  width: 22px;
-  height: 22px;
-}
-
-.main {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner { animation: none; }
+@media (max-width: 720px) {
+  .inner { max-width: 100%; }
+  .header :global(.astra-button) { padding-inline: 7px; }
+  .hero { font-size: .7rem; padding-inline: 5px; }
 }

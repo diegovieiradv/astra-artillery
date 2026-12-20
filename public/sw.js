@@ -1,160 +1,96 @@
-const CACHE_NAME = 'astra-artillery-v3';
-const STATIC_ASSETS = [
-  '/manifest.json',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/maps/arena_1_bg.svg',
-  '/maps/arena_2_bg.svg',
-  '/maps/arena_3_bg.svg',
-  '/maps/arena_4_bg.svg',
-  '/maps/arena_5_bg.svg',
-  '/maps/arena_6_bg.svg',
-  '/maps/arena_7_bg.svg',
-  '/maps/arena_8_bg.svg',
-  '/maps/arena_9_bg.svg',
-  '/maps/arena_10_bg.svg',
-  '/maps/arena_11_bg.svg',
-  '/maps/arena_12_bg.svg',
-  '/maps/arena_13_bg.svg',
-  '/maps/arena_14_bg.svg',
-  '/maps/arena_15_bg.svg',
-  '/maps/arena_16_bg.svg',
-  '/maps/arena_17_bg.svg',
-  '/maps/arena_18_bg.svg',
-  '/maps/arena_19_bg.svg',
-  '/maps/arena_20_bg.svg',
-  '/maps/arena_21_bg.svg',
-  '/maps/arena_22_bg.svg',
-  '/maps/arena_23_bg.svg',
-  '/maps/arena_24_bg.svg',
-  '/maps/boss_1_bg.svg',
-  '/maps/boss_2_bg.svg',
-  '/maps/boss_3_bg.svg',
-  '/maps/boss_4_bg.svg',
-  '/maps/boss_5_bg.svg',
-  '/maps/boss_6_bg.svg',
-  '/maps/world_sky.svg',
-  '/maps/world_mountains.svg',
-  '/maps/world_trees.svg',
-  '/maps/world_crystals.svg',
-  '/characters/kai.svg',
-  '/characters/luna.svg',
-  '/characters/bolt.svg',
-  '/characters/nova.svg',
-  '/characters/zephyr.svg',
-  '/characters/torn.svg',
-  '/characters/pyra.svg',
-  '/characters/mira.svg',
-  '/characters/rook.svg',
-  '/characters/drax.svg',
-  '/characters/avatar_kai.svg',
-  '/characters/avatar_luna.svg',
-  '/characters/avatar_bolt.svg',
-  '/characters/avatar_nova.svg',
-  '/characters/avatar_zephyr.svg',
-  '/characters/avatar_torn.svg',
-  '/characters/avatar_pyra.svg',
-  '/characters/avatar_mira.svg',
-  '/characters/avatar_rook.svg',
-  '/characters/avatar_drax.svg',
-  '/effects/projectile.svg',
-  '/effects/explosion.svg',
-  '/effects/smoke.svg',
-  '/effects/spark.svg',
-  '/effects/star.svg',
-  '/effects/leaf.svg',
-  '/ui/node_locked.svg',
-  '/ui/node_available.svg',
-  '/ui/node_completed.svg',
-  '/ui/node_perfect.svg',
-  '/ui/node_boss.svg',
-  '/ui/node_boss_completed.svg',
-  '/ui/node_boss_perfect.svg',
-  '/ui/panel.svg',
+const CACHE_NAME = 'astra-artillery-v5';
+const HEROES = ['kai', 'luna', 'torn', 'zephyr', 'pyra', 'bolt', 'mira', 'rook', 'nova', 'drax'];
+const BOSSES = ['verdant_guardian', 'crystal_titan', 'frost_wyrm', 'magma_lord', 'storm_sovereign', 'void_archon'];
+const SOUNDS = ['bgm_menu', 'bgm_battle', 'sfx_shot', 'sfx_explosion', 'sfx_hit', 'sfx_wind', 'sfx_ui_click', 'sfx_power_charge', 'sfx_ability'];
+const ROUTES = ['/', '/characters', '/map', '/game'];
+
+const ASSETS = [
+  '/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable.png', '/apple-touch-icon.png',
+  '/images/branding/astra-artillery-cover.png', '/images/maps/mapa.png',
+  ...[1, 2, 3].map((id) => `/images/maps/compact/nuvem-${id}.webp`),
+  ...HEROES.flatMap((id) => [
+    `/images/character-select/compact/cards/personagem-${id}.webp`,
+    `/images/character-select/compact/backgrounds/fundo-personagem-${id}.webp`,
+    `/characters/${id}.svg`, `/characters/avatar_${id}.svg`,
+    `/audio/voices/${id}.mp3`, `/audio/voices/${id}-rival.mp3`,
+  ]),
+  ...BOSSES.map((id) => `/audio/voices/${id}.mp3`),
+  ...SOUNDS.map((id) => `/audio/${id}.mp3`),
+  ...Array.from({ length: 24 }, (_, index) => `/maps/arena_${index + 1}_bg.svg`),
+  ...Array.from({ length: 6 }, (_, index) => `/maps/boss_${index + 1}_bg.svg`),
+  ...['projectile', 'projectile_heavy', 'explosion', 'explosion_heavy', 'spark', 'smoke', 'leaf', 'star'].map((id) => `/effects/${id}.svg`),
+  '/characters/spritesheets/torn.png', '/characters/spritesheets/torn.json',
+  '/characters/spritesheets/zephyr.png', '/characters/spritesheets/zephyr.json',
 ];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
-    })
-  );
-  self.skipWaiting();
-});
+const isStaticGameAsset = (pathname) => /^\/(images|maps|characters|audio|effects|brand|ui)\//.test(pathname)
+  || pathname.startsWith('/_next/static/') || ASSETS.includes(pathname);
 
+async function store(cache, request) {
+  const response = await fetch(request);
+  if (response.ok) await cache.put(request, response.clone());
+  return response;
+}
+
+async function prepare() {
+  const cache = await caches.open(CACHE_NAME);
+  const pages = await Promise.allSettled(ROUTES.map((route) => store(cache, route)));
+  const chunks = new Set();
+  for (const page of pages) {
+    if (page.status !== 'fulfilled' || !page.value.ok) continue;
+    const html = await page.value.text();
+    for (const match of html.matchAll(/(?:src|href)=["'](\/_next\/static\/[^"']+\.(?:js|css)(?:\?[^"']*)?)["']/g)) {
+      chunks.add(match[1].replaceAll('&amp;', '&'));
+    }
+  }
+  const targets = [...ASSETS, ...chunks];
+  for (let offset = 0; offset < targets.length; offset += 12) {
+    await Promise.allSettled(targets.slice(offset, offset + 12).map((path) => store(cache, path)));
+  }
+}
+
+self.addEventListener('install', (event) => event.waitUntil(prepare()));
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    })
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith('astra-artillery-') && key !== CACHE_NAME) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') {
-    return;
-  }
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
-  const url = new URL(event.request.url);
+  const page = request.mode === 'navigate';
+  const routePayload = request.headers.get('RSC') === '1';
+  if (!page && !routePayload && !isStaticGameAsset(url.pathname)) return;
 
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const responseToCache = response.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
-          }
-          return response;
-        })
-        .catch(() => {
-          return caches.match(event.request).then((cachedResponse) => {
-            return cachedResponse || caches.match('/');
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    if (!page && !routePayload) {
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      return store(cache, request);
+    }
+    try {
+      return await store(cache, request);
+    } catch {
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      if (page) {
+        return (await cache.match(url.pathname)) ?? (await cache.match('/')) ??
+          new Response('Abra o Astra Artillery com internet pela primeira vez para preparar o jogo.', {
+            status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' },
           });
-        })
-    );
-    return;
-  }
-
-  if (STATIC_ASSETS.some(asset => url.pathname === asset || url.pathname.endsWith(asset))) {
-    event.respondWith(
-      caches.match(event.request).then((cachedResponse) => {
-        if (cachedResponse) {
-          return cachedResponse;
-        }
-        return fetch(event.request).then((response) => {
-          if (!response || response.status !== 200 || response.type !== 'basic') {
-            return response;
-          }
-          const responseToCache = response.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
-          return response;
-        });
-      })
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      return cachedResponse || fetch(event.request);
-    })
-  );
+      }
+      return new Response(null, { status: 503 });
+    }
+  })());
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });

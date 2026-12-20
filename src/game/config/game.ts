@@ -1,6 +1,6 @@
 export const PHYSICS_CONFIG = {
   gravity: 980,
-  baseProjectileSpeed: 0.5,
+  baseProjectileSpeed: 18,
   windInfluence: 8,
   maxSimulationTime: 15,
   fixedTimeStep: 1 / 60,

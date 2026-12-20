@@ -94,7 +94,7 @@ export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
   turnTimeLimit: 30000,
   windRange: { min: -5, max: 5 },
   gravity: 980,
-  baseProjectileSpeed: 0.5,
+  baseProjectileSpeed: 18,
   explosionRadius: 120,
   maxPower: 100,
   minPower: 10,
@@ -109,6 +109,13 @@ export interface LevelData {
   cpuCharacterId: string;
   cpuDifficulty: 'easy' | 'normal' | 'hard';
   unlockRequirement?: string;
+}
+
+export interface BattleEndEvent {
+  winner: 'player' | 'cpu' | 'draw';
+  turnsPlayed: number;
+  playerDamageDealt: number;
+  cpuDamageDealt: number;
 }
 
 export interface BattleResultData {

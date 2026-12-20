@@ -1,3 +1,4 @@
+import * as Phaser from 'phaser';
 import { CHARACTERS } from '../characters/registry';
 import { ShotParams } from '../../types/battle';
 import { calculateTrajectory } from '../physics/Ballistics';
@@ -22,7 +23,7 @@ export interface BossPhase {
 }
 
 export interface EnvironmentChange {
-  type: 'particles' | 'shader' | 'platform';
+  type: 'particles' | 'shader' | 'platform' | 'sprite';
   config: Record<string, unknown>;
 }
 
@@ -55,9 +56,22 @@ export interface BossEntity {
   isBoss: true;
 }
 
+const BOSS_ARCHETYPES: Record<string, string> = {
+  boss_verdant_guardian: 'rook',
+  boss_crystal_titan: 'mira',
+  boss_frost_wyrm: 'luna',
+  boss_magma_lord: 'pyra',
+  boss_storm_sovereign: 'bolt',
+  boss_void_archon: 'drax',
+};
+
+export function getBossArchetype(characterId: string) {
+  return CHARACTERS[characterId] ?? CHARACTERS[BOSS_ARCHETYPES[characterId]] ?? CHARACTERS.rook;
+}
+
 export function createBossEntity(bossConfig: BossConfig, arena: { cpuStartX: number; startY: number }): BossEntity {
-  const baseChar = CHARACTERS[bossConfig.characterId];
-  const maxHp = Math.floor((baseChar?.stats.health || 100) * 100 * bossConfig.hpMultiplier);
+  const baseChar = getBossArchetype(bossConfig.characterId);
+  const maxHp = Math.floor(baseChar.stats.health * bossConfig.hpMultiplier);
   
   return {
     id: 'boss',
@@ -103,7 +117,7 @@ export function executeBossTurn(
   const behavior = phase.behavior;
   
   const dx = playerX - boss.x;
-  const baseAngle = Math.atan2(-1, dx > 0 ? 1 : -1) * (180 / Math.PI);
+  const baseAngle = dx >= 0 ? 45 : 135;
   
   let angleOffset = 0;
   let power = 50;
@@ -130,8 +144,8 @@ export function executeBossTurn(
   }
   
   const availableSpecials = phase.specialAttacks
-    .map(id => boss.bossConfig.specialAttacks[id])
-    .filter(atk => atk && boss.phaseSpecialCooldowns[atk.id] <= 0);
+    .map(id => boss.bossConfig.specialAttacks?.[id])
+    .filter(atk => atk && (boss.phaseSpecialCooldowns[atk.id] ?? 0) <= 0);
   
   if (availableSpecials.length > 0 && Math.random() < 0.3) {
     specialAttack = availableSpecials[Math.floor(Math.random() * availableSpecials.length)];
@@ -141,14 +155,18 @@ export function executeBossTurn(
   if (useSpecial && specialAttack) {
     const params = specialAttack.execute(boss, { x: playerX, y: playerY }, scene);
     boss.phaseSpecialCooldowns[specialAttack.id] = specialAttack.cooldown;
-    return params;
+    return {
+      ...params,
+      angle: Phaser.Math.Clamp(baseAngle + angleOffset, 10, 170),
+      power: Phaser.Math.Clamp(Math.max(params.power, Math.sqrt(Math.abs(dx) * PHYSICS_CONFIG.gravity) / PHYSICS_CONFIG.baseProjectileSpeed), 10, 100),
+    };
   }
   
   const angle = Phaser.Math.Clamp(baseAngle + angleOffset, 10, 170);
   
   return {
     angle,
-    power: Phaser.Math.Clamp(power, 10, 100),
+    power: Phaser.Math.Clamp(Math.max(power, Math.sqrt(Math.abs(dx) * PHYSICS_CONFIG.gravity) / PHYSICS_CONFIG.baseProjectileSpeed + 3), 10, 100),
     wind: currentWind,
     gravity: PHYSICS_CONFIG.gravity,
     startX: boss.x,

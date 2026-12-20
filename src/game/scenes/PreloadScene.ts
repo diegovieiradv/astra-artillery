@@ -17,7 +17,7 @@ export class PreloadScene extends Phaser.Scene {
     this.load.on('progress', (value: number) => {
       const progress = Math.round(value * 100);
       this.progressBar.clear();
-      this.progressBar.fillStyle(0x4ade80, 1);
+      this.progressBar.fillStyle(0xffcf73, 1);
       this.progressBar.fillRect(
         this.cameras.main.width / 2 - 160,
         this.cameras.main.height / 2 - 10,
@@ -50,7 +50,7 @@ export class PreloadScene extends Phaser.Scene {
     const { width, height } = this.cameras.main;
 
     this.progressBox = this.add.graphics();
-    this.progressBox.fillStyle(0x1e293b, 0.9);
+    this.progressBox.fillStyle(0x4b2b3b, 0.9);
     this.progressBox.fillRoundedRect(width / 2 - 170, height / 2 - 50, 340, 100, 12);
 
     this.progressBar = this.add.graphics();
@@ -64,7 +64,7 @@ export class PreloadScene extends Phaser.Scene {
     this.percentText = this.add.text(width / 2, height / 2 - 15, '0%', {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '18px',
-      color: '#4ade80',
+      color: '#ffcf73',
     }).setOrigin(0.5);
 
     this.assetText = this.add.text(width / 2, height / 2 + 25, '', {
@@ -76,38 +76,6 @@ export class PreloadScene extends Phaser.Scene {
 
   private loadAssets(): void {
     this.load.setPath('/');
-
-    // Map backgrounds (all exist in public/maps/)
-    this.load.image('bg_arena_1', 'maps/arena_1_bg.svg');
-    this.load.image('bg_arena_2', 'maps/arena_2_bg.svg');
-    this.load.image('bg_arena_3', 'maps/arena_3_bg.svg');
-    this.load.image('bg_arena_4', 'maps/arena_4_bg.svg');
-    this.load.image('bg_arena_5', 'maps/arena_5_bg.svg');
-    this.load.image('bg_arena_6', 'maps/arena_6_bg.svg');
-    this.load.image('bg_arena_7', 'maps/arena_7_bg.svg');
-    this.load.image('bg_arena_8', 'maps/arena_8_bg.svg');
-    this.load.image('bg_arena_9', 'maps/arena_9_bg.svg');
-    this.load.image('bg_arena_10', 'maps/arena_10_bg.svg');
-    this.load.image('bg_arena_11', 'maps/arena_11_bg.svg');
-    this.load.image('bg_arena_12', 'maps/arena_12_bg.svg');
-    this.load.image('bg_arena_13', 'maps/arena_13_bg.svg');
-    this.load.image('bg_arena_14', 'maps/arena_14_bg.svg');
-    this.load.image('bg_arena_15', 'maps/arena_15_bg.svg');
-    this.load.image('bg_arena_16', 'maps/arena_16_bg.svg');
-    this.load.image('bg_arena_17', 'maps/arena_17_bg.svg');
-    this.load.image('bg_arena_18', 'maps/arena_18_bg.svg');
-    this.load.image('bg_arena_19', 'maps/arena_19_bg.svg');
-    this.load.image('bg_arena_20', 'maps/arena_20_bg.svg');
-    this.load.image('bg_arena_21', 'maps/arena_21_bg.svg');
-    this.load.image('bg_arena_22', 'maps/arena_22_bg.svg');
-    this.load.image('bg_arena_23', 'maps/arena_23_bg.svg');
-    this.load.image('bg_arena_24', 'maps/arena_24_bg.svg');
-    this.load.image('bg_boss_1', 'maps/boss_1_bg.svg');
-    this.load.image('bg_boss_2', 'maps/boss_2_bg.svg');
-    this.load.image('bg_boss_3', 'maps/boss_3_bg.svg');
-    this.load.image('bg_boss_4', 'maps/boss_4_bg.svg');
-    this.load.image('bg_boss_5', 'maps/boss_5_bg.svg');
-    this.load.image('bg_boss_6', 'maps/boss_6_bg.svg');
 
     // World map backgrounds (all exist in public/maps/)
     this.load.image('world_bg_sky', 'maps/world_sky.svg');
@@ -162,20 +130,30 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('node_boss_perfect', 'ui/node_boss_perfect.svg');
     this.load.image('ui_panel', 'ui/panel.svg');
 
-    // Audio (only load files that exist in public/audio/)
-    this.load.audio('bgm_menu', 'audio/bgm_menu.ogg');
-    this.load.audio('bgm_battle', 'audio/bgm_battle.ogg');
-    this.load.audio('sfx_shot', 'audio/sfx_shot.ogg');
-    this.load.audio('sfx_explosion', 'audio/sfx_explosion.ogg');
-    this.load.audio('sfx_hit', 'audio/sfx_hit.ogg');
-    this.load.audio('sfx_wind', 'audio/sfx_wind.ogg');
-    this.load.audio('sfx_ui_click', 'audio/sfx_ui_click.ogg');
-    this.load.audio('sfx_power_charge', 'audio/sfx_power_charge.ogg');
-    this.load.audio('sfx_ability', 'audio/sfx_ability.ogg');
+  }
+
+  private preloadOptionalAudio(): void {
+    const sound = this.sound as Phaser.Sound.WebAudioSoundManager;
+    if (!sound.context) return;
+    const game = this.game;
+    const keys = ['bgm_menu', 'bgm_battle', 'sfx_shot', 'sfx_explosion', 'sfx_hit',
+      'sfx_wind', 'sfx_ui_click', 'sfx_power_charge', 'sfx_ability'];
+    for (const key of keys) {
+      void fetch(`/audio/${key}.mp3`)
+        .then((response) => response.ok ? response.arrayBuffer() : null)
+        .then(async (bytes) => {
+          if (!bytes?.byteLength) return; // The repository has empty audio placeholders.
+          const audio = await sound.context.decodeAudioData(bytes);
+          if (game.isRunning) game.cache.audio.add(key, audio);
+        })
+        .catch(() => { /* Optional sound must not block the arena. */ });
+    }
   }
 
   create(): void {
-    // Emit game-ready so usePhaserGame knows the engine is initialized
+    // Emit after sprites and effects finish loading.
     this.game.events.emit('game-ready');
+    this.preloadOptionalAudio();
+    this.scene.stop();
   }
 }

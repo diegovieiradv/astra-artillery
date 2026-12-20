@@ -17,7 +17,8 @@ export function calculateTrajectory(
   const gravity = config.gravity * (projectileConfig?.gravityModifier ?? 1.0);
   const windAccel = params.wind * 8 * (projectileConfig?.windModifier ?? 1.0);
   const speed = params.power * config.baseProjectileSpeed * (projectileConfig?.speedModifier ?? 1.0);
-  const drag = projectileConfig?.dragCoefficient ?? 0.02;
+  // Projectile profiles use relative arcade drag, not per-pixel drag.
+  const drag = (projectileConfig?.dragCoefficient ?? 0.02) / 100;
   const mass = projectileConfig?.mass ?? 1.0;
 
   const v0 = speed;

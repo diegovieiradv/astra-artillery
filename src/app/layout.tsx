@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
 import './globals.css';
 import { LayoutTransition } from '@/components/ui/PageTransition';
 import { ReduceMotionProvider } from '@/components/ui/ReduceMotionProvider';
@@ -10,13 +9,7 @@ import { LoadingScreen } from '@/components/loading/LoadingScreen';
 import { ClientErrorBoundary } from '@/components/game/ClientErrorBoundary';
 import { AccessibilityEnforcer } from '@/components/ui/AccessibilityEnforcer';
 import { UpdateBanner } from '@/components/ui/UpdateBanner';
-import { OrientationHandler } from '@/components/ui/OrientationHandler';
-
-const inter = Inter({ 
-  subsets: ['latin'],
-  variable: '--font-inter',
-  display: 'swap',
-});
+import { LandscapeGate } from '@/components/ui/LandscapeGate';
 
 export const metadata: Metadata = {
   title: 'Astra Artillery - Jogo de Artilharia 2D',
@@ -49,15 +42,15 @@ export const metadata: Metadata = {
     images: ['/images/branding/astra-artillery-cover.png'],
   },
   icons: {
-    icon: '/favicon.svg',
-    shortcut: '/favicon.svg',
-    apple: '/brand/logo-mark.svg',
+    icon: [{ url: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
+    shortcut: '/icon-192.png',
+    apple: '/apple-touch-icon.png',
   },
   manifest: '/manifest.json',
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0f172a',
+  themeColor: '#321e31',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -71,12 +64,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" className={`${inter.variable} antialiased`}>
+    <html lang="pt-BR" className="antialiased">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#4ade80" />
       </head>
       <body className="min-h-screen flex flex-col">
         <LoadingProvider>
@@ -91,11 +80,12 @@ export default function RootLayout({
           <NavMenu />
           <LoadingScreen />
           <UpdateBanner />
-          <OrientationHandler />
-          <script
+          <LandscapeGate />
+          {process.env.NODE_ENV === 'production' && <script
             dangerouslySetInnerHTML={{
               __html: `
-                if ('serviceWorker' in navigator) {
+                if ('serviceWorker' in navigator && !window.__astraServiceWorkerScheduled) {
+                  window.__astraServiceWorkerScheduled = true;
                   window.addEventListener('load', () => {
                     navigator.serviceWorker.register('/sw.js')
                       .then(registration => {
@@ -108,7 +98,7 @@ export default function RootLayout({
                 }
               `,
             }}
-          />
+          />}
         </LoadingProvider>
       </body>
     </html>

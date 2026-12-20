@@ -1,0 +1,92 @@
+{
+  "kai": {
+    "line": "Vamos acender esta arena!",
+    "variant": "antonio",
+    "pitch": 57,
+    "speed": 177,
+    "color": "#f38a56",
+    "effect": "fire",
+    "rivalLine": "A chama não vai ceder hoje."
+  },
+  "luna": {
+    "line": "Calma. Eu já encontrei o ângulo.",
+    "variant": "f2",
+    "pitch": 59,
+    "speed": 150,
+    "color": "#7cc9ff",
+    "effect": "moon",
+    "rivalLine": "Vamos ver quem acerta primeiro."
+  },
+  "torn": {
+    "line": "Até a sombra faz barulho.",
+    "variant": "m3",
+    "pitch": 28,
+    "speed": 140,
+    "color": "#c49aff",
+    "effect": "shadow",
+    "rivalLine": "As sombras chegaram antes de você."
+  },
+  "zephyr": {
+    "line": "O vento já escolheu o nosso lado.",
+    "variant": "m2",
+    "pitch": 70,
+    "speed": 184,
+    "color": "#b9df8d",
+    "effect": "wind",
+    "rivalLine": "Você consegue acompanhar o vento?"
+  },
+  "pyra": {
+    "line": "Prontos? Isto vai esquentar!",
+    "variant": "f3",
+    "pitch": 72,
+    "speed": 188,
+    "color": "#ff906d",
+    "effect": "spark",
+    "rivalLine": "Quero ver segurar esse calor."
+  },
+  "bolt": {
+    "line": "Eu cheguei antes do trovão!",
+    "variant": "m4",
+    "pitch": 44,
+    "speed": 198,
+    "color": "#a6bcff",
+    "effect": "bolt",
+    "rivalLine": "Melhor não piscar!"
+  },
+  "mira": {
+    "line": "Um truque pequeno muda tudo.",
+    "variant": "f4",
+    "pitch": 65,
+    "speed": 164,
+    "color": "#e5aae8",
+    "effect": "magic",
+    "rivalLine": "Eu também tenho um truque."
+  },
+  "rook": {
+    "line": "Podem confiar. Eu seguro a linha.",
+    "variant": "m5",
+    "pitch": 19,
+    "speed": 139,
+    "color": "#f4bd72",
+    "effect": "stone",
+    "rivalLine": "Você não passa por aqui tão fácil."
+  },
+  "nova": {
+    "line": "Quem trouxe as estrelas? Eu!",
+    "variant": "f5",
+    "pitch": 83,
+    "speed": 202,
+    "color": "#ffadb9",
+    "effect": "star",
+    "rivalLine": "Esta estrela não vai se apagar!"
+  },
+  "drax": {
+    "line": "A noite não assusta quem é dela.",
+    "variant": "m1",
+    "pitch": 35,
+    "speed": 152,
+    "color": "#ff9188",
+    "effect": "dusk",
+    "rivalLine": "Hoje, a noite luta do meu lado."
+  }
+}

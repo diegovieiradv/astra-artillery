@@ -1,6 +1,9 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import * as Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT, createGameConfig } from '@/game/config/phaser';
+import { createGameConfig } from '@/game/config/phaser';
+import type { BattleEndEvent } from '@/types/battle';
+import { LEVELS } from '@/game/data/levels';
+import { getBossArchetype } from '@/game/systems/BossSystem';
 import { BootScene } from '@/game/scenes/BootScene';
 import { PreloadScene } from '@/game/scenes/PreloadScene';
 import { WorldMapScene } from '@/game/scenes/WorldMapScene';
@@ -12,7 +15,7 @@ export type PhaserGameStatus = 'idle' | 'initializing' | 'ready' | 'error';
 interface UsePhaserGameOptions {
   containerRef: React.RefObject<HTMLDivElement>;
   onGameReady?: (game: Phaser.Game) => void;
-  onBattleEnd?: (result: { winner: 'player' | 'cpu' }) => void;
+  onBattleEnd?: (result: BattleEndEvent) => void;
   onStartBattle?: (data: { levelId: string; levelNumber: number; difficulty: string; cpuCharacterId: string }) => void;
   playerCharacterId?: string;
   cpuCharacterId?: string;
@@ -41,9 +44,8 @@ export function usePhaserGame({
 }: UsePhaserGameOptions) {
   const gameRef = useRef<Phaser.Game | null>(null);
   const [status, setStatus] = useState<PhaserGameStatus>('idle');
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState<Error | null>(null);
-  const gameReadyFired = useRef(false);
-  const creatingRef = useRef(false);
   const mobileInputRef = useRef<MobileInputState>({
     left: false,
     right: false,
@@ -63,66 +65,54 @@ export function usePhaserGame({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    if (creatingRef.current) return;
-    creatingRef.current = true;
 
-    gameReadyFired.current = false;
-    setStatus('initializing');
-    setError(null);
+    let engine: Phaser.Game | undefined;
+    let active = true;
+    let ready = false;
 
-    let canvas: HTMLCanvasElement;
-    let game: Phaser.Game;
+    // Strict Mode can replay effects before this frame. Cancel obsolete boots.
+    const bootFrame = requestAnimationFrame(() => {
+      if (!active) return;
+      setStatus('initializing');
+      setProgress(0);
+      setError(null);
+      try {
+        const config = createGameConfig(container);
+        config.scene = [BootScene, PreloadScene, WorldMapScene, BattleScene, UIScene];
+        const game = new Phaser.Game(config);
+        engine = game;
+        gameRef.current = game;
 
-    try {
-      canvas = document.createElement('canvas');
-      canvas.style.width = '100%';
-      canvas.style.height = '100%';
-      canvas.style.display = 'block';
-      container.appendChild(canvas);
-
-      const config = createGameConfig(canvas);
-      config.scene = [BootScene, PreloadScene, WorldMapScene, BattleScene, UIScene];
-
-      game = new Phaser.Game(config);
-      gameRef.current = game;
-
-      const fireReady = () => {
-        if (gameReadyFired.current) return;
-        gameReadyFired.current = true;
-        setStatus('ready');
-        onGameReadyRef.current?.(game);
-      };
-
-      game.events.once('game-ready', fireReady);
-
-      game.events.on('battle-end', (data: { winner: 'player' | 'cpu' }) => {
-        onBattleEndRef.current?.(data);
-      });
-
-      game.events.on('start-battle', (data: { levelId: string; levelNumber: number; difficulty: string; cpuCharacterId: string }) => {
-        onStartBattleRef.current?.(data);
-      });
-    } catch (err) {
-      console.error('[usePhaserGame] Failed to create Phaser game:', err);
-      const error = err instanceof Error ? err : new Error(String(err));
-      setError(error);
-      setStatus('error');
-    }
+        game.events.on('global-loading-progress', (info: { progress: number }) => {
+          if (active) setProgress(Math.max(0, Math.min(95, info.progress)));
+        });
+        game.events.once('game-ready', () => {
+          if (!active || ready) return;
+          ready = true;
+          setProgress(95);
+          setStatus('ready');
+          onGameReadyRef.current?.(game);
+        });
+        game.events.on('battle-end', (data: BattleEndEvent) => {
+          if (active) onBattleEndRef.current?.(data);
+        });
+        game.events.on('start-battle', (data: { levelId: string; levelNumber: number; difficulty: string; cpuCharacterId: string }) => {
+          if (active) onStartBattleRef.current?.(data);
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err : new Error(String(err)));
+        setStatus('error');
+      }
+    });
 
     return () => {
-      if (gameRef.current) {
-        try { gameRef.current.destroy(true, true); } catch {}
-        gameRef.current = null;
-      }
-      if (canvas && canvas.parentNode) {
-        try { canvas.parentNode.removeChild(canvas); } catch {}
-      }
-      gameReadyFired.current = false;
-      creatingRef.current = false;
-      setStatus('idle');
-      setError(null);
+      active = false;
+      cancelAnimationFrame(bootFrame);
+      if (gameRef.current === engine) gameRef.current = null;
+      // Preserve Phaser's core plugins for a subsequent battle.
+      engine?.destroy(true, false);
     };
-  }, [containerRef]);
+  }, [containerRef, levelId]);
 
   const setMobileInput = useCallback((input: Partial<MobileInputState>) => {
     mobileInputRef.current = { ...mobileInputRef.current, ...input };
@@ -142,9 +132,28 @@ export function usePhaserGame({
 
   const getMobileInput = useCallback(() => mobileInputRef.current, []);
 
-  const startBattle = useCallback(() => {
+  const startBattle = useCallback(async () => {
     const game = gameRef.current;
     if (!game) return;
+
+    const boss = LEVELS.find((stage) => stage.arenaId === levelId)?.bossConfig;
+    const spriteIds = [playerCharacterId, cpuCharacterId, ...(boss ? [getBossArchetype(boss.characterId).id] : [])];
+    await Promise.all([...new Set(spriteIds)].map((id) => {
+      const key = `char_${id}`;
+      if (game.textures.exists(key)) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        const img = new Image();
+        const timeout = setTimeout(resolve, 4500);
+        img.onload = () => {
+          clearTimeout(timeout);
+          if (gameRef.current === game && !game.textures.exists(key)) game.textures.addImage(key, img);
+          resolve();
+        };
+        img.onerror = () => { clearTimeout(timeout); resolve(); };
+        img.src = `/characters/${id}.svg`;
+      });
+    }));
+    if (gameRef.current !== game) return;
 
     game.registry.set('playerCharacterId', playerCharacterId);
     game.registry.set('cpuCharacterId', cpuCharacterId);
@@ -191,7 +200,7 @@ export function usePhaserGame({
 
   const destroyGame = useCallback(() => {
     if (gameRef.current) {
-      gameRef.current.destroy(true, true);
+      gameRef.current.destroy(true, false);
       gameRef.current = null;
       setStatus('idle');
     }
@@ -200,6 +209,7 @@ export function usePhaserGame({
   return {
     game: gameRef.current,
     status,
+    progress,
     isReady: status === 'ready',
     error,
     startBattle,

@@ -1,269 +1,104 @@
 .titleScreen {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: #0a0a1a;
+  isolation: isolate;
+  background: #251627;
 }
 
-/* Cover image as fullscreen background */
+.titleScreen::before {
+  content: '';
+  position: absolute;
+  inset: -24px;
+  background: url('/images/branding/astra-artillery-cover.png') center / cover no-repeat;
+  filter: blur(17px) brightness(.44) saturate(.88);
+}
+
+.keyArt {
+  /* Scale the original 1536 × 1024 composition without losing the caption or hero emblems. */
+  position: absolute;
+  width: min(100%, 150vh);
+  width: min(100%, 150dvh);
+  aspect-ratio: 3 / 2;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+}
+
 .coverImage {
   position: absolute;
   inset: 0;
-  background-image: url('/images/branding/astra-artillery-cover.png');
-  background-size: cover;
-  background-position: center 30%;
-  background-repeat: no-repeat;
-  z-index: 1;
-  animation: coverFadeIn 1.2s ease-out;
+  background: url('/images/branding/astra-artillery-cover.png') center / 100% 100% no-repeat;
+  animation: unveil .5s ease-out both;
 }
+@keyframes unveil { from { opacity: .55; } to { opacity: 1; } }
 
-@keyframes coverFadeIn {
-  from {
-    opacity: 0;
-    transform: scale(1.05);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/* Subtle gradient overlay for readability */
 .overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.1) 0%,
-    rgba(0, 0, 0, 0.0) 30%,
-    rgba(0, 0, 0, 0.0) 60%,
-    rgba(0, 0, 0, 0.4) 100%
-  );
-  z-index: 2;
+  position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  box-shadow: inset 0 0 90px #21122745;
 }
-
-/* Particles container */
-.particles {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-}
-
+.particles { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 .particle {
-  position: absolute;
-  width: 3px;
-  height: 3px;
-  background: rgba(255, 255, 255, 0.6);
-  border-radius: 50%;
-  animation: twinkle 3s ease-in-out infinite;
+  position: absolute; width: 3px; height: 3px; border-radius: 50%;
+  background: #fff1c7b5; animation: twinkle 3s ease-in-out infinite;
 }
+@keyframes twinkle { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 
-@keyframes twinkle {
-  0%,
-  100% {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/* Header - hidden (duplicate of cover image logo) */
-.header {
-  display: none;
-}
-
-.header.visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* Main - play button positioned below cover image tagline */
 .main {
   position: absolute;
   left: 50%;
-  top: 78%;
+  top: 79%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
   z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.5rem;
-  padding: 2rem;
-  opacity: 1;
-  transform: translateX(-50%);
-  transition: opacity 0.8s ease-out 0.2s;
 }
 
-.main.visible {
-  opacity: 1;
-  transform: translateX(-50%);
-}
-
-/* Play button - videogame cartoon style */
 .btnPlay {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.2rem 4rem;
-  font-size: 1.5rem;
-  font-weight: 900;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: #ffffff;
-  background: linear-gradient(180deg, #f97316 0%, #ea580c 50%, #c2410c 100%);
-  border: 4px solid #fbbf24;
-  border-radius: 16px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  box-shadow:
-    0 6px 0 #9a3412,
-    0 8px 20px rgba(249, 115, 22, 0.4),
-    inset 0 -3px 0 rgba(0, 0, 0, 0.2),
-    inset 0 3px 0 rgba(255, 255, 255, 0.2);
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-  animation: btnPulse 2s ease-in-out infinite;
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: clamp(6px, 1.2vw, 14px);
+  min-height: clamp(39px, 6.6dvh, 62px);
+  padding: 4px clamp(15px, 3.2vw, 40px);
+  white-space: nowrap; text-decoration: none; text-transform: uppercase;
+  font-size: clamp(.94rem, 2.15vw, 1.42rem); font-weight: 950; letter-spacing: .11em;
+  color: #482526; background: linear-gradient(#fff2b6 0%, #ffd06f 50%, #ed943b 100%);
+  border: 2px solid #5c3328; border-radius: 13px;
+  box-shadow: 0 5px 0 #a24d2c, 0 8px 0 1px #341c29,
+    inset 0 0 0 2px #fff1ac, 0 9px 19px #2c162597;
+  text-shadow: 0 1px #fff3bc;
+  transition: transform .15s ease, box-shadow .15s ease;
 }
-
-.btnPlay::before {
-  content: '';
-  position: absolute;
-  inset: -8px;
-  border-radius: 20px;
-  background: radial-gradient(ellipse, rgba(249, 115, 22, 0.3), transparent 70%);
-  z-index: -1;
-  animation: glowPulse 2s ease-in-out infinite;
+.btnPlay::before, .btnPlay::after {
+  content: '✦';
+  font-size: .76em;
+  color: #93502b;
 }
-
-@keyframes btnPulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.03);
-  }
-}
-
-@keyframes glowPulse {
-  0%,
-  100% {
-    opacity: 0.5;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 .btnPlay:hover {
-  transform: translateY(-3px) scale(1.03);
-  box-shadow:
-    0 9px 0 #9a3412,
-    0 12px 30px rgba(249, 115, 22, 0.5),
-    inset 0 -3px 0 rgba(0, 0, 0, 0.2),
-    inset 0 3px 0 rgba(255, 255, 255, 0.2);
-  background: linear-gradient(180deg, #fb923c 0%, #f97316 50%, #ea580c 100%);
+  color: #482526;
+  background: linear-gradient(#fff8d1, #ffdb84 58%, #f2ae50);
+  transform: translateY(-2px);
 }
+.btnPlay:active { transform: translateY(3px); box-shadow: 0 2px #ab592d, inset 0 0 0 2px #fff1ac; }
+.btnPlay:focus-visible { outline: 3px solid #ffedbb; outline-offset: 8px; }
 
-.btnPlay:active {
-  transform: translateY(3px) scale(0.98);
-  box-shadow:
-    0 2px 0 #9a3412,
-    0 3px 10px rgba(249, 115, 22, 0.3),
-    inset 0 2px 4px rgba(0, 0, 0, 0.3);
-}
-
-.btnPlay:focus-visible {
-  outline: 3px solid #fbbf24;
-  outline-offset: 4px;
-}
-
-/* Footer */
 .footer {
   position: absolute;
-  bottom: 1rem;
-  left: 0;
-  right: 0;
-  text-align: center;
-  z-index: 10;
-  color: rgba(255, 255, 255, 0.4);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.1em;
+  bottom: max(6px, env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%);
+  z-index: 8; color: #f9e9b9bd; font-size: .63rem; letter-spacing: .09em;
+  text-shadow: 0 1px 2px #281629; pointer-events: none;
 }
 
-/* Responsive */
-@media (max-width: 768px) {
-  .coverImage {
-    background-position: center 40%;
-  }
-
-  .main {
-    top: 80%;
-  }
-
-  .btnPlay {
-    padding: 1rem 3rem;
-    font-size: 1.25rem;
-  }
+@media (max-aspect-ratio: 4/5) {
+  .keyArt { top: 48%; }
+  .coverImage { mask-image: linear-gradient(transparent, #000 4%, #000 96%, transparent); }
+  .btnPlay { min-height: clamp(34px, 9vw, 55px); border-radius: 9px; }
 }
-
-@media (max-width: 480px) {
-  .coverImage {
-    background-position: center 50%;
-  }
-
-  .main {
-    top: 82%;
-  }
-
-  .btnPlay {
-    padding: 0.9rem 2.5rem;
-    font-size: 1.1rem;
-  }
-}
-
-/* Reduced motion - JS toggle (settings.reduceMotion) */
-.reduceMotion .coverImage,
-.reduceMotion .particle,
-.reduceMotion .btnPlay,
-.reduceMotion .btnPlay::before {
-  animation: none !important;
-}
-
-.reduceMotion .main {
-  transition: none !important;
-  opacity: 1 !important;
-  transform: translateX(-50%) !important;
-}
-
-/* Reduced motion - OS preference */
+.reduceMotion .coverImage, .reduceMotion .particle { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .coverImage {
-    animation: none;
-  }
-
-  .particle {
-    animation: none;
-  }
-
-  .btnPlay {
-    animation: none;
-  }
-
-  .btnPlay::before {
-    animation: none;
-  }
-
-  .main {
-    transition: none;
-  }
+  .coverImage, .particle { animation: none; }
+  .btnPlay { transition: none; }
 }

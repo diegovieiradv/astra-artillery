@@ -43,7 +43,7 @@ export class UIScene extends Phaser.Scene {
     const w = cam.width;
     const h = cam.height;
     
-    this.add.rectangle(w / 2, h - UI_CONFIG.hudHeight / 2, w, UI_CONFIG.hudHeight, 0x0f172a, 0.9).setScrollFactor(0).setDepth(100);
+    this.add.rectangle(w / 2, h - UI_CONFIG.hudHeight / 2, w, UI_CONFIG.hudHeight, 0x4b2b3b, 0.95).setScrollFactor(0).setDepth(100);
     
     this.windText = this.add.text(30, h - 100, 'VENTO: → 0.0', {
       fontFamily: 'system-ui, sans-serif',
@@ -68,7 +68,7 @@ export class UIScene extends Phaser.Scene {
     this.powerBarBg = this.add.rectangle(250, h - 60, UI_CONFIG.powerBarWidth, UI_CONFIG.powerBarHeight, 0x334155)
       .setScrollFactor(0).setOrigin(0, 0.5).setDepth(101);
     
-    this.powerBarFill = this.add.rectangle(250, h - 60, UI_CONFIG.powerBarWidth * 0.5, UI_CONFIG.powerBarHeight, 0x4ade80)
+    this.powerBarFill = this.add.rectangle(250, h - 60, UI_CONFIG.powerBarWidth * 0.5, UI_CONFIG.powerBarHeight, 0xffca72)
       .setScrollFactor(0).setOrigin(0, 0.5).setDepth(101);
     
     this.powerText = this.add.text(250, h - 60, '50%', {
@@ -105,7 +105,7 @@ export class UIScene extends Phaser.Scene {
     const iconRadius = 24;
 
     const iconBg = this.add.graphics().setScrollFactor(0).setDepth(101);
-    iconBg.fillStyle(0x1e293b, 0.9);
+    iconBg.fillStyle(0x513044, 0.95);
     iconBg.fillCircle(iconX, iconY, iconRadius);
     iconBg.lineStyle(2, 0xf97316, 1);
     iconBg.strokeCircle(iconX, iconY, iconRadius);

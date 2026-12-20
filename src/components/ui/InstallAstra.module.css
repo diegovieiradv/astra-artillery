@@ -1,0 +1,17 @@
+.install {
+  position: absolute; z-index: 20; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px 4px 5px;
+  background: var(--astra-paper); color: var(--astra-ink); border: 2px solid var(--astra-ink);
+  border-radius: 11px; box-shadow: 0 4px 0 var(--astra-rust); font-size: .78rem; font-weight: 900;
+}
+.install img { border-radius: 7px; }
+.install:hover { background: #ffe3a2; }
+.dialog {
+  position: fixed; inset: 0; margin: auto; width: min(390px, calc(100% - 28px)); padding: 22px;
+  background: var(--astra-paper); color: var(--astra-ink); border: 3px solid var(--astra-ink);
+  border-radius: 18px; box-shadow: 0 6px 0 var(--astra-rust);
+}
+.dialog::backdrop { background: #2e182cb8; }
+.dialog img { border-radius: 13px; margin-bottom: 6px; }
+.dialog h2 { font-size: 1.3rem; font-weight: 950; }
+.dialog p { margin: 9px 0 16px; font-size: .93rem; }

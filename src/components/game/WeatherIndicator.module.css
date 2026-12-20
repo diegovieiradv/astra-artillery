@@ -3,8 +3,8 @@
   align-items: center;
   gap: 12px;
   padding: 8px 14px;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid #334155;
+  background: rgba(47, 28, 45, 0.85);
+  border: 1px solid #a4716a;
   border-radius: 10px;
   backdrop-filter: blur(8px);
   font-size: 0.8rem;
@@ -33,7 +33,7 @@
 
 .desc {
   font-size: 0.65rem;
-  color: #64748b;
+  color: #ecc9a0;
 }
 
 .windInfo {
@@ -41,13 +41,13 @@
   flex-direction: column;
   align-items: center;
   padding-left: 12px;
-  border-left: 1px solid #1e293b;
+  border-left: 1px solid var(--astra-plum);
 }
 
 .windLabel {
   font-size: 0.6rem;
   font-weight: 600;
-  color: #64748b;
+  color: #ecc9a0;
   letter-spacing: 0.05em;
 }
 
@@ -58,12 +58,12 @@
 
 .modifier {
   padding-left: 8px;
-  border-left: 1px solid #1e293b;
+  border-left: 1px solid var(--astra-plum);
 }
 
 .modLabel {
   font-size: 0.65rem;
-  color: #94a3b8;
+  color: #f4dcbb;
   font-weight: 600;
 }
 

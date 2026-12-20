@@ -361,7 +361,7 @@ export class ContextualFeedback {
     this.createParticleEffect(config);
     
     if (config.soundKey) {
-      this.scene.sound.play(config.soundKey, { volume: config.soundVolume || 0.5 });
+      if (this.scene.cache.audio.exists(config.soundKey)) this.scene.sound.play(config.soundKey, { volume: config.soundVolume || 0.5 });
     }
   }
   

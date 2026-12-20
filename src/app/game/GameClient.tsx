@@ -2,16 +2,19 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { usePhaserGame, useGameControls } from '@/hooks/usePhaserGame';
+import { usePhaserGame } from '@/hooks/usePhaserGame';
 import { useGameStore, useBattleStore } from '@/stores/gameStore';
 import { MobileControls } from '@/components/game/MobileControls';
 import { WeatherIndicator } from '@/components/game/WeatherIndicator';
 import { PauseOverlay } from '@/components/game/PauseOverlay';
-import { GameLoader } from '@/components/loading/GameLoader';
+import { HeroEntrance } from '@/components/game/HeroEntrance';
+import { IllustratedLoading } from '@/components/loading/IllustratedLoading';
 import { ContextualTipToast } from '@/components/ui/ContextualTipToast';
 import { PhotoMode } from '@/components/ui/PhotoMode';
 import { CHARACTERS } from '@/game/characters/registry';
 import { LEVELS } from '@/game/data/levels';
+import type { BattleEndEvent } from '@/types/battle';
+import { getArena } from '@/game/maps/arenas';
 import { getRandomWeather } from '@/game/data/weather';
 import { audioManager, initAudioFromSettings, vibrationManager } from '@/utils/audio';
 import { toggleFullscreen, isFullscreen } from '@/utils/fullscreen';
@@ -20,20 +23,25 @@ import styles from './page.module.css';
 
 export default function GameClient() {
   const router = useRouter();
-  const { playerCharacter, cpuCharacter, levelId, difficulty, battleResult, turnsPlayed, playerDamageDealt, cpuDamageDealt, setBattleResult, resetBattle } = useBattleStore();
+  const { playerCharacter, cpuCharacter, levelId, difficulty, battleResult, setBattleResult, resetBattle, setBattleConfig } = useBattleStore();
   const { settings, unlockLevel, completeLevel } = useGameStore();
   
-const containerRef = useRef<HTMLDivElement>(null);
-  const [showResults, setShowResults] = useState(false);
-  const [winner, setWinner] = useState<'player' | 'cpu' | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const engineRef = useRef<HTMLDivElement>(null);
+  const leaving = useRef(false);
+  const [result, setResult] = useState<BattleEndEvent | null>(null);
+  const winner = result?.winner;
+  const turnsPlayed = result?.turnsPlayed ?? 0;
+  const playerDamageDealt = result?.playerDamageDealt ?? 0;
+  const cpuDamageDealt = result?.cpuDamageDealt ?? 0;
   const [battleReady, setBattleReady] = useState(false);
+  const [arenaArtReady, setArenaArtReady] = useState(false);
+  const [arenaArtError, setArenaArtError] = useState(false);
+  const [arenaVisible, setArenaVisible] = useState(false);
   const [engineError, setEngineError] = useState(false);
-  const [orientationWarning, setOrientationWarning] = useState(false);
   const [currentWeather, setCurrentWeather] = useState<ReturnType<typeof getRandomWeather>>('clear');
   const [isPaused, setIsPaused] = useState(false);
   const [isFS, setIsFS] = useState(false);
-  
-  const { controls } = useGameControls();
   
   useEffect(() => {
     initAudioFromSettings(settings);
@@ -48,12 +56,12 @@ const containerRef = useRef<HTMLDivElement>(null);
     };
   }, [settings.musicVolume, settings.musicEnabled, settings.sfxVolume, settings.sfxEnabled]);
    
-  const { isReady, status, error, startBattle, destroyGame, setMobileInput, pauseGame, resumeGame, game } = usePhaserGame({
-    containerRef,
+  const { isReady, status, progress, error, startBattle, destroyGame, setMobileInput, pauseGame, resumeGame, game } = usePhaserGame({
+    containerRef: engineRef,
     onBattleEnd: (result) => {
-      setWinner(result.winner);
+      setResult(result);
       const isPlayerWin = result.winner === 'player';
-      setBattleResult(isPlayerWin ? 'player_win' : 'cpu_win');
+      setBattleResult(isPlayerWin ? 'player_win' : result.winner === 'draw' ? 'draw' : 'cpu_win');
       if (isPlayerWin) {
         resetMissStreak();
       } else {
@@ -67,30 +75,18 @@ const containerRef = useRef<HTMLDivElement>(null);
           unlockLevel(nextLevel.arenaId);
         }
         completeLevel(levelId, {
-          stars: turnsPlayed <= 5 ? 3 : turnsPlayed <= 10 ? 2 : 1,
-          turns: turnsPlayed,
-          damage: playerDamageDealt,
+          stars: result.turnsPlayed <= 5 ? 3 : result.turnsPlayed <= 10 ? 2 : 1,
+          turns: result.turnsPlayed,
+          damage: result.playerDamageDealt,
         });
       }
-      
-      setShowResults(true);
+
     },
     playerCharacterId: playerCharacter?.id ?? undefined,
     cpuCharacterId: cpuCharacter?.id ?? undefined,
     levelId: levelId ?? undefined,
     difficulty,
   });
-
-  useEffect(() => {
-    const handleResize = () => {
-      if (typeof window !== 'undefined') {
-        setOrientationWarning(window.innerHeight > window.innerWidth && window.innerWidth < 768);
-      }
-    };
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   useEffect(() => {
     if (status === 'error') {
@@ -109,9 +105,9 @@ const containerRef = useRef<HTMLDivElement>(null);
     const onPauseToggle = (data: { paused: boolean }) => {
       setIsPaused(data.paused);
       if (data.paused) {
-        audioManager.setVolume('music', settings.musicVolume * 0.3);
+        audioManager.setVolume('music', useGameStore.getState().settings.musicVolume * 0.3);
       } else {
-        audioManager.setVolume('music', settings.musicVolume);
+        audioManager.setVolume('music', useGameStore.getState().settings.musicVolume);
       }
     };
     game.events.on('pause-toggle', onPauseToggle);
@@ -122,7 +118,7 @@ const containerRef = useRef<HTMLDivElement>(null);
       game.events.off('battle-ready', onBattleReady);
       game.events.off('pause-toggle', onPauseToggle);
     };
-  }, [isReady, game, startBattle, settings.musicVolume]);
+  }, [isReady, game, startBattle]);
 
   const handleResume = useCallback(() => {
     const battleScene = game?.scene.getScene('BattleScene');
@@ -131,12 +127,19 @@ const containerRef = useRef<HTMLDivElement>(null);
     }
   }, [game]);
 
+  const leaveBattle = useCallback((destination: '/map' | '/characters') => {
+    leaving.current = true;
+    try { sessionStorage.removeItem('astra-current-battle'); } catch {}
+    resetBattle();
+    if (navigator.onLine) router.push(destination);
+    else window.location.assign(destination);
+  }, [router, resetBattle]);
+
   const handleQuitPause = useCallback(() => {
     resumeGame();
     setIsPaused(false);
-    resetBattle();
-    router.push('/map');
-  }, [game, router, resetBattle, resumeGame]);
+    leaveBattle('/map');
+  }, [leaveBattle, resumeGame]);
 
   const handleToggleFullscreen = useCallback(async () => {
     const container = containerRef.current;
@@ -155,37 +158,51 @@ const containerRef = useRef<HTMLDivElement>(null);
   }, []);
 
   useEffect(() => {
-    if (!playerCharacter || !cpuCharacter) {
-      router.push('/characters');
-    }
-  }, [playerCharacter, cpuCharacter, router]);
+    if (leaving.current || (playerCharacter && cpuCharacter)) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('astra-current-battle') ?? 'null');
+      const player = typeof saved?.playerId === 'string' && Object.hasOwn(CHARACTERS, saved.playerId)
+        ? CHARACTERS[saved.playerId] : null;
+      const rival = typeof saved?.cpuId === 'string' && Object.hasOwn(CHARACTERS, saved.cpuId)
+        ? CHARACTERS[saved.cpuId] : null;
+      const selectedLevel = LEVELS.find((level) => level.arenaId === saved?.levelId);
+      if (player && rival && selectedLevel) {
+        setBattleConfig({ playerCharacter: player, cpuCharacter: rival,
+          levelId: selectedLevel.arenaId, difficulty: selectedLevel.difficulty });
+        return;
+      }
+    } catch { /* Fall back to selecting a hero again. */ }
+    if (navigator.onLine) router.replace('/characters');
+    else window.location.replace('/characters');
+  }, [playerCharacter, cpuCharacter, router, setBattleConfig]);
 
-  if (engineError) {
+  useEffect(() => {
+    if (!battleReady || !arenaArtReady) return;
+    const timer = setTimeout(() => setArenaVisible(true), settings.reduceMotion ? 35 : 320);
+    return () => clearTimeout(timer);
+  }, [battleReady, arenaArtReady, settings.reduceMotion]);
+
+  useEffect(() => {
+    if (!game?.sound) return;
+    game.sound.mute = !settings.sfxEnabled;
+    game.sound.volume = settings.sfxVolume;
+  }, [game, settings.sfxEnabled, settings.sfxVolume]);
+
+  const boss = LEVELS.find((level) => level.arenaId === levelId)?.bossConfig;
+
+  if (engineError || arenaArtError) {
     return (
       <div className={styles.page}>
         <div className={styles.gameContainer}>
           <div className={styles.loaderContainer}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', color: '#ef4444' }}>
-              <p style={{ fontFamily: 'system-ui, sans-serif', fontSize: '1.125rem', fontWeight: 600 }}>
-                Nao foi possivel iniciar o motor do jogo.
-              </p>
-              <p style={{ fontFamily: 'system-ui, sans-serif', fontSize: '0.875rem', color: '#94a3b8' }}>
-                {error?.message || 'Erro desconhecido'}
-              </p>
-              <button
-                onClick={() => window.location.reload()}
-                style={{
-                  padding: '0.5rem 1.5rem',
-                  background: '#4ade80',
-                  color: '#0f172a',
-                  border: 'none',
-                  borderRadius: '0.5rem',
-                  cursor: 'pointer',
-                  fontFamily: 'system-ui, sans-serif',
-                  fontWeight: 600,
-                }}
-              >
-                TENTAR NOVAMENTE
+            <div className={styles.engineCard} role="alert">
+              <h1>A arena não abriu</h1>
+              <p>{arenaArtError ? 'Não foi possível carregar a arte desta fase.' : error?.message || 'Não foi possível iniciar o motor do jogo.'}</p>
+              <button type="button" className="astra-button" onClick={() => window.location.reload()}>
+                Tentar novamente
+              </button>
+              <button type="button" className="astra-button astra-button-light" onClick={() => router.push('/map')}>
+                Voltar ao mapa
               </button>
             </div>
           </div>
@@ -194,7 +211,8 @@ const containerRef = useRef<HTMLDivElement>(null);
     );
   }
 
-  if (showResults && winner) {
+  if (result && winner) {
+    const opponent = boss?.name ?? cpuCharacter?.name ?? 'O adversário';
   return (
       <div className={styles.page}>
         <div className={styles.resultsOverlay}>
@@ -214,12 +232,12 @@ const containerRef = useRef<HTMLDivElement>(null);
               )}
             </div>
             <h2 className={styles.resultTitle}>
-              {winner === 'player' ? 'VITÓRIA!' : 'DERROTA'}
+              {winner === 'player' ? 'VITÓRIA!' : winner === 'draw' ? 'EMPATE' : 'DERROTA'}
             </h2>
             <p className={styles.resultSubtitle}>
               {winner === 'player' 
-                ? `Você derrotou ${cpuCharacter?.name} em ${turnsPlayed} turnos!` 
-                : `${cpuCharacter?.name} foi mais forte desta vez.`}
+                ? `Você derrotou ${opponent} em ${turnsPlayed} turnos!`
+                : winner === 'draw' ? 'A partida terminou empatada.' : `${opponent} foi mais forte desta vez.`}
             </p>
             
             <div className={styles.stats}>
@@ -240,13 +258,13 @@ const containerRef = useRef<HTMLDivElement>(null);
             <div className={styles.actions}>
               <button 
                 className={`${styles.btn} ${styles.btnPrimary}`}
-                onClick={() => { resetBattle(); router.push('/map'); }}
+                onClick={() => leaveBattle('/map')}
               >
-                PRÓXIMA FASE
+                {winner === 'player' ? 'PRÓXIMA FASE' : 'VOLTAR AO MAPA'}
               </button>
               <button 
                 className={`${styles.btn} ${styles.btnSecondary}`}
-                onClick={() => { resetBattle(); router.push('/characters'); }}
+                onClick={() => leaveBattle('/characters')}
               >
                 MUDAR PERSONAGEM
               </button>
@@ -259,16 +277,20 @@ const containerRef = useRef<HTMLDivElement>(null);
 
   return (
     <div className={styles.page}>
-      <div className={styles.gameContainer} ref={containerRef} role="application" aria-label="Area de jogo">
-        {!battleReady && (
-          <div className={styles.loaderContainer}>
-            <GameLoader message="Preparando arena..." showProgress={false} />
-          </div>
+      <div className={styles.gameContainer} ref={containerRef} role="application" aria-label="Area de jogo" data-battle-ready={arenaVisible} data-art-ready={arenaArtReady} data-engine-ready={battleReady}>
+        {!arenaVisible && (
+          <IllustratedLoading title="Preparando a arena" reduceMotion={settings.reduceMotion}
+            progress={battleReady && arenaArtReady ? 100 : Math.min(progress, 95)} />
         )}
-        <div className={styles.canvasWrapper} style={{ display: battleReady ? undefined : 'none' }}>
-          <div id="game-container" className={styles.canvas} />
+        <div className={styles.canvasWrapper} style={{ visibility: arenaVisible ? 'visible' : 'hidden' }}>
+          <img className={styles.arenaArt} src={`/maps/${getArena(levelId ?? 'arena_1').id}_bg.svg`}
+            alt="" draggable={false} onLoad={() => setArenaArtReady(true)} onError={() => setArenaArtError(true)} />
+          <div id="game-container" className={styles.canvas} ref={engineRef} />
         </div>
         
+        {arenaVisible && playerCharacter && <HeroEntrance key={playerCharacter.id} hero={playerCharacter}
+          enemy={cpuCharacter ?? undefined} boss={boss} reduceMotion={settings.reduceMotion} />}
+
         <div className={styles.hudOverlay}>
           <WeatherIndicator weather={currentWeather} wind={0} />
           <button
@@ -289,17 +311,6 @@ const containerRef = useRef<HTMLDivElement>(null);
           </button>
         </div>
         
-        {orientationWarning && (
-          <div className={styles.orientationOverlay} role="alert">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z" />
-              <path d="M12 6v6l4 2" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-            <h3>Gire seu aparelho</h3>
-            <p>Para uma melhor experiência, jogue em orientação paisagem</p>
-          </div>
-        )}
-
         <PauseOverlay isPaused={isPaused} onResume={handleResume} onQuit={handleQuitPause} />
       </div>
 

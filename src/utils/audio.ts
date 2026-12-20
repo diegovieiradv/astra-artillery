@@ -10,6 +10,8 @@ class AudioManager {
   private gainNodes: Map<AudioCategory, GainNode> = new Map();
   private audioBuffers: Map<string, AudioBuffer> = new Map();
   private musicSource: AudioBufferSourceNode | null = null;
+  private dialogueSource: AudioBufferSourceNode | null = null;
+  private dialogueSequence = 0;
   private musicGain: GainNode | null = null;
   private configs: Map<AudioCategory, AudioConfig> = new Map([
     ['music', { volume: 0.5, enabled: true }],
@@ -62,7 +64,9 @@ class AudioManager {
     try {
       const response = await fetch(url);
       const arrayBuffer = await response.arrayBuffer();
-      const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+      const audioBuffer = arrayBuffer.byteLength
+        ? await ctx.decodeAudioData(arrayBuffer)
+        : ctx.createBuffer(1, 1, ctx.sampleRate);
       this.audioBuffers.set(key, audioBuffer);
     } catch (error) {
       console.warn(`Failed to load audio: ${key}`, error);
@@ -70,13 +74,13 @@ class AudioManager {
     }
   }
 
-  async play(key: string, category: AudioCategory = 'sfx', options: { loop?: boolean; volume?: number; fadeMs?: number } = {}): Promise<void> {
+  async play(key: string, category: AudioCategory = 'sfx', options: { loop?: boolean; volume?: number; fadeMs?: number; url?: string } = {}): Promise<void> {
     if (!this.configs.get(category)?.enabled) return;
     
     let buffer = this.audioBuffers.get(key);
     
     if (!buffer) {
-      await this.loadAudio(key, `/audio/${key}.ogg`, category);
+      await this.loadAudio(key, options.url ?? `/audio/${key}.mp3`, category);
       buffer = this.audioBuffers.get(key);
     }
     
@@ -119,6 +123,38 @@ class AudioManager {
     }
     
     source.start(0);
+  }
+
+  async playDialogue(id: string): Promise<void> {
+    this.stopDialogue();
+    if (!this.configs.get('sfx')?.enabled) return;
+    const revision = this.dialogueSequence;
+    const key = `intro_${id}`;
+    await this.loadAudio(key, `/audio/voices/${id}.mp3`, 'sfx');
+    const buffer = this.audioBuffers.get(key);
+    if (!buffer || revision !== this.dialogueSequence) return;
+    const ctx = await this.getAudioContext();
+    if (revision !== this.dialogueSequence) return;
+    const gain = this.gainNodes.get('sfx');
+    if (!gain) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gain);
+    this.dialogueSource = source;
+    await new Promise<void>((resolve) => {
+      source.onended = () => {
+        if (this.dialogueSource === source) this.dialogueSource = null;
+        resolve();
+      };
+      source.start();
+    });
+  }
+
+  stopDialogue(): void {
+    this.dialogueSequence += 1;
+    const previous = this.dialogueSource;
+    this.dialogueSource = null;
+    if (previous) previous.stop();
   }
 
   stop(key: string, category: AudioCategory = 'sfx'): void {
@@ -186,15 +222,15 @@ class AudioManager {
 
   async preloadAll(): Promise<void> {
     const audioFiles = [
-      { key: 'bgm_menu', url: '/audio/bgm_menu.ogg', category: 'music' as AudioCategory },
-      { key: 'bgm_battle', url: '/audio/bgm_battle.ogg', category: 'music' as AudioCategory },
-      { key: 'sfx_shot', url: '/audio/sfx_shot.ogg', category: 'sfx' as AudioCategory },
-      { key: 'sfx_explosion', url: '/audio/sfx_explosion.ogg', category: 'sfx' as AudioCategory },
-      { key: 'sfx_hit', url: '/audio/sfx_hit.ogg', category: 'sfx' as AudioCategory },
-      { key: 'sfx_wind', url: '/audio/sfx_wind.ogg', category: 'sfx' as AudioCategory },
-      { key: 'sfx_ui_click', url: '/audio/sfx_ui_click.ogg', category: 'ui' as AudioCategory },
-      { key: 'sfx_power_charge', url: '/audio/sfx_power_charge.ogg', category: 'sfx' as AudioCategory },
-      { key: 'sfx_ability', url: '/audio/sfx_ability.ogg', category: 'sfx' as AudioCategory },
+      { key: 'bgm_menu', url: '/audio/bgm_menu.mp3', category: 'music' as AudioCategory },
+      { key: 'bgm_battle', url: '/audio/bgm_battle.mp3', category: 'music' as AudioCategory },
+      { key: 'sfx_shot', url: '/audio/sfx_shot.mp3', category: 'sfx' as AudioCategory },
+      { key: 'sfx_explosion', url: '/audio/sfx_explosion.mp3', category: 'sfx' as AudioCategory },
+      { key: 'sfx_hit', url: '/audio/sfx_hit.mp3', category: 'sfx' as AudioCategory },
+      { key: 'sfx_wind', url: '/audio/sfx_wind.mp3', category: 'sfx' as AudioCategory },
+      { key: 'sfx_ui_click', url: '/audio/sfx_ui_click.mp3', category: 'ui' as AudioCategory },
+      { key: 'sfx_power_charge', url: '/audio/sfx_power_charge.mp3', category: 'sfx' as AudioCategory },
+      { key: 'sfx_ability', url: '/audio/sfx_ability.mp3', category: 'sfx' as AudioCategory },
     ];
     
     await Promise.all(audioFiles.map(f => this.loadAudio(f.key, f.url, f.category)));

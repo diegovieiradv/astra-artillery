@@ -876,9 +876,9 @@ export class I18n {
     this.notifyCallbacks();
   }
 
-  t(key: string): string {
+  t(key: string, locale: Locale = this.locale): string {
     const keys = key.split('.');
-    let value: any = translations[this.locale];
+    let value: any = translations[locale];
     for (const k of keys) {
       value = value?.[k];
     }

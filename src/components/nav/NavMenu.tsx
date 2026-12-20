@@ -29,8 +29,8 @@ export function NavMenu() {
   const pathname = usePathname();
   const { t } = useI18n();
 
-  // Hide nav on /map route for immersive world map view
-  if (pathname === '/map') return null;
+  // Keep the journey unobstructed; secondary pages remain accessible from the opening.
+  if (['/characters', '/map', '/game'].includes(pathname)) return null;
 
   return (
     <>
@@ -70,10 +70,10 @@ export function NavMenu() {
             >
               <div className={styles.navHeader}>
                 <svg viewBox="0 0 120 120" className={styles.navLogo} aria-hidden="true">
-                  <circle cx="60" cy="60" r="50" fill="none" stroke="#4ade80" strokeWidth="4"/>
-                  <path d="M60 20 L60 55 M45 40 L60 55 L75 40" fill="none" stroke="#4ade80" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
-                  <circle cx="60" cy="60" r="12" fill="#4ade80"/>
-                  <circle cx="60" cy="60" r="4" fill="#0f172a"/>
+                  <circle cx="60" cy="60" r="50" fill="none" stroke="#a44526" strokeWidth="4"/>
+                  <path d="M60 20 L60 55 M45 40 L60 55 L75 40" fill="none" stroke="#a44526" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+                  <circle cx="60" cy="60" r="12" fill="#a44526"/>
+                  <circle cx="60" cy="60" r="4" fill="#472436"/>
                 </svg>
                 <span className={styles.navTitle}>ASTRA</span>
               </div>

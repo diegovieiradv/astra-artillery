@@ -1,242 +1,78 @@
-/* ─── Page ──────────────────────────────────────────── */
 .page {
-  position: relative;
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden;
-  background: #0a0e1a;
+  min-height: 100dvh;
+  padding: clamp(18px, 4vw, 55px) clamp(14px, 4vw, 58px);
+  background:
+    radial-gradient(ellipse at 56% 0%, #7d4c73cc, transparent 66%),
+    linear-gradient(165deg, #342244, #321d2b 70%, #211620);
+  color: var(--astra-paper);
 }
 
-/* ─── Background layer ──────────────────────────────── */
-.backgroundLayer {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
+.inner { max-width: 1320px; margin: auto; }
+.header { display: flex; align-items: center; gap: clamp(15px, 3vw, 36px); margin-bottom: 22px; }
+.header h1 { font-size: clamp(1.6rem, 4.4vw, 3.7rem); line-height: 1.03; letter-spacing: -.035em; font-weight: 950; text-shadow: 0 4px #392039; }
+.header :global(.astra-kicker) { color: #ffd78e; }
+.layout { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(14px, 3vw, 32px); align-items: start; }
+
+.roster, .preview {
+  border: 3px solid var(--astra-ink);
+  border-radius: 23px;
+  background: var(--astra-paper);
+  color: var(--astra-ink);
+  box-shadow: 0 7px 0 #201526, inset 0 0 0 2px #fff7df;
 }
 
-.backgroundImage {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* ─── Back button ───────────────────────────────────── */
-.backBtn {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: rgba(255, 255, 255, 0.9);
-  text-decoration: none;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 8px 14px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(4px);
-  transition: all 0.2s;
-  text-transform: uppercase;
-}
-
-.backBtn:hover {
-  background: rgba(0, 0, 0, 0.55);
-  border-color: rgba(212, 167, 58, 0.6);
-  color: #ffffff;
-}
-
-.backBtn svg {
-  width: 16px;
-  height: 16px;
-}
-
-/* ─── Cards overlay — positioned to match background art ── */
-.cardsOverlay {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-}
-
-/* ─── Individual card — absolutely positioned over background card regions ── */
+.roster { padding: clamp(12px, 2vw, 24px); }
+.roster h2 { font-size: clamp(1.1rem, 2vw, 1.55rem); font-weight: 900; }
+.roster p { color: #664557; font-size: .9rem; margin-bottom: 14px; }
+.cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(5px, 1vw, 12px); }
 .card {
-  position: absolute;
-  border: none;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
+  position: relative;
+  border: 2px solid var(--astra-ink);
+  border-radius: 9px;
+  box-shadow: 0 3px #5f3a4c;
+  background: #452a50;
   overflow: hidden;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-  outline: none;
-  pointer-events: all;
+  transition: transform .16s ease;
+}
+.card img { width: 100%; aspect-ratio: 0.54; object-fit: contain; pointer-events: none; }
+.card:hover, .card[aria-selected='true'] { transform: translateY(-3px); }
+.card[aria-selected='true'] { outline: 3px solid #a34925; outline-offset: 1px; }
+.card:focus-visible { outline: 3px dashed #713b95; outline-offset: 4px; z-index: 1; }
+.tick {
+  position: absolute; right: 2px; top: 2px; display: grid; place-items: center;
+  line-height: 1; width: 22px; height: 22px; background: #ffdc86; color: #482c2a;
+  font-weight: 950; border: 1px solid currentColor; border-radius: 50%;
 }
 
-.card img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-  pointer-events: none;
-}
-
-.card:hover {
-  transform: scale(1.04);
-}
-
-.card:focus-visible {
-  outline: 3px solid #d4a73a;
-  outline-offset: 2px;
-}
-
-.cardSelected {
-  transform: scale(1.06);
-  box-shadow:
-    0 0 20px rgba(212, 167, 58, 0.6),
-    0 0 40px rgba(212, 167, 58, 0.25);
-}
-
-.cardSelected:hover {
-  transform: scale(1.08);
-}
-
-/* ─── Card positions — aligned to background art (1536×1024 with object-fit: cover) ── */
-/* Top row: KAI, LUNA, TORN, ZEPHYR, PYRA */
-.cardKai     { left: 3%;   top: 14%; width: 11%; height: 22%; }
-.cardLuna    { left: 14.5%; top: 14%; width: 11%; height: 22%; }
-.cardTorn    { left: 26%;  top: 14%; width: 11%; height: 22%; }
-.cardZephyr  { left: 37.5%; top: 14%; width: 11%; height: 22%; }
-.cardPyra    { left: 49%;  top: 14%; width: 11%; height: 22%; }
-
-/* Bottom row: BOLT, MIRA, ROOK, NOVA, DRAX */
-.cardBolt    { left: 3%;   top: 42%; width: 11%; height: 22%; }
-.cardMira    { left: 14.5%; top: 42%; width: 11%; height: 22%; }
-.cardRook    { left: 26%;  top: 42%; width: 11%; height: 22%; }
-.cardNova    { left: 37.5%; top: 42%; width: 11%; height: 22%; }
-.cardDrax    { left: 49%;  top: 42%; width: 11%; height: 22%; }
-
-/* ─── Confirm overlay — positioned below card grid ──── */
-.confirmOverlay {
+.preview { display: grid; grid-template-columns: 1fr 1.05fr; overflow: hidden; min-width: 0; }
+.art { position: relative; overflow: hidden; min-height: 360px; border-right: 3px solid var(--astra-ink); background: #6e4b8a; }
+.art img {
   position: absolute;
-  left: 50%;
-  top: 83%;
-  transform: translateX(-50%);
-  z-index: 5;
+  width: 380%; max-width: none; height: 123%; object-fit: cover; object-position: right center;
+  right: 0; top: 50%; transform: translateY(-50%);
 }
+.details { padding: clamp(12px, 1.65vw, 22px); display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 16px; }
+.details h2 { font-size: clamp(1.65rem, 3.7vw, 3rem); font-weight: 950; line-height: 1.05; }
+.details :global(.astra-button) { text-align: center; }
+.attributes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 16px 0; }
+.attributes div { background: #f8d79c; padding: 4px 9px; border: 1px solid #ad7046; border-radius: 7px; }
+.attributes dt { font-size: .68rem; color: #684052; font-weight: 800; }
+.attributes dd { font-size: 1.05rem; line-height: 1.15; font-weight: 950; }
+.ability { font-size: .8rem; line-height: 1.4; color: #5f3b43; }
+.ability strong { display: block; font-size: .92rem; color: #61294b; margin-bottom: 3px; }
 
-.confirmBtn {
-  border: none;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-  transition: transform 0.15s ease;
-  display: block;
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .preview { grid-row: 1; }
+  .art { min-height: 265px; }
+  .art img { width: 340%; height: auto; right: 0; }
+  .roster { max-width: 760px; width: 100%; }
 }
-
-.confirmBtn img {
-  display: block;
-  height: 64px;
-  width: auto;
-  pointer-events: none;
+@media (max-width: 490px) {
+  .details { padding: 9px 12px 14px; gap: 10px; }
+  .art img { width: 406%; }
+  .attributes { margin: 8px 0; }
+  .header { gap: 10px; }
+  .header :global(.astra-button) { padding-inline: 8px; }
 }
-
-.confirmBtn:hover:not(:disabled) {
-  transform: scale(1.03);
-}
-
-.confirmBtn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.confirmBtn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.confirmBtn:focus-visible {
-  outline: 3px solid #d4a73a;
-  outline-offset: 4px;
-  border-radius: 8px;
-}
-
-/* ─── Responsive: tablet ────────────────────────────── */
-@media (max-width: 1024px) {
-  .cardKai     { left: 2%;   top: 14%; width: 11.5%; height: 22%; }
-  .cardLuna    { left: 14%;  top: 14%; width: 11.5%; height: 22%; }
-  .cardTorn    { left: 25.5%; top: 14%; width: 11.5%; height: 22%; }
-  .cardZephyr  { left: 37%;  top: 14%; width: 11.5%; height: 22%; }
-  .cardPyra    { left: 48.5%; top: 14%; width: 11.5%; height: 22%; }
-
-  .cardBolt    { left: 2%;   top: 42%; width: 11.5%; height: 22%; }
-  .cardMira    { left: 14%;  top: 42%; width: 11.5%; height: 22%; }
-  .cardRook    { left: 25.5%; top: 42%; width: 11.5%; height: 22%; }
-  .cardNova    { left: 37%;  top: 42%; width: 11.5%; height: 22%; }
-  .cardDrax    { left: 48.5%; top: 42%; width: 11.5%; height: 22%; }
-}
-
-/* ─── Responsive: mobile ────────────────────────────── */
-@media (max-width: 767px) {
-  .backBtn {
-    top: 10px;
-    left: 10px;
-    padding: 6px 10px;
-    font-size: 0.65rem;
-  }
-
-  .backBtn svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  /* On mobile, cards may need to be slightly smaller/repositioned */
-  .cardKai     { left: 2%;   top: 15%; width: 12%; height: 20%; }
-  .cardLuna    { left: 14.5%; top: 15%; width: 12%; height: 20%; }
-  .cardTorn    { left: 27%;  top: 15%; width: 12%; height: 20%; }
-  .cardZephyr  { left: 39.5%; top: 15%; width: 12%; height: 20%; }
-  .cardPyra    { left: 52%;  top: 15%; width: 12%; height: 20%; }
-
-  .cardBolt    { left: 2%;   top: 40%; width: 12%; height: 20%; }
-  .cardMira    { left: 14.5%; top: 40%; width: 12%; height: 20%; }
-  .cardRook    { left: 27%;  top: 40%; width: 12%; height: 20%; }
-  .cardNova    { left: 39.5%; top: 40%; width: 12%; height: 20%; }
-  .cardDrax    { left: 52%;  top: 40%; width: 12%; height: 20%; }
-
-  .confirmBtn img {
-    height: 52px;
-  }
-}
-
-/* ─── Reduced motion ────────────────────────────────── */
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    transition: none;
-  }
-
-  .cardSelected {
-    transform: scale(1.03);
-  }
-
-  .card:hover {
-    transform: scale(1.03);
-  }
-
-  .confirmBtn {
-    transition: none;
-  }
-
-  .confirmBtn:hover:not(:disabled) {
-    transform: none;
-  }
-
-  .confirmBtn:active:not(:disabled) {
-    transform: none;
-  }
-
-  .backBtn {
-    transition: none;
-  }
-}
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }

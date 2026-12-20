@@ -1,0 +1,9 @@
+.dialog {
+  position: fixed; inset: 0; margin: auto; width: min(380px, calc(100% - 28px));
+  padding: 22px; text-align: center; color: var(--astra-ink); background: var(--astra-paper);
+  border: 3px solid var(--astra-ink); border-radius: 18px; box-shadow: 0 6px 0 var(--astra-rust);
+}
+.dialog::backdrop { background: #251726e8; }
+.dialog img { margin: 0 auto 8px; border-radius: 13px; }
+.dialog h2 { font-size: 1.36rem; font-weight: 950; margin-top: 4px; }
+.dialog p:not(:global(.astra-kicker)) { margin: 8px 0 16px; font-size: .9rem; }

@@ -1,7 +1,11 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { warmSelectionArt } from './characters/selectionAssets';
+import { IllustratedLoading } from '@/components/loading/IllustratedLoading';
+import { InstallAstra } from '@/components/ui/InstallAstra';
 import { useGameStore } from '@/stores/gameStore';
 import { audioManager, initAudioFromSettings } from '@/utils/audio';
 import { useI18n } from '@/hooks/useI18n';
@@ -27,8 +31,13 @@ const PARTICLE_POSITIONS = [
 ];
 
 export default function HomePage() {
+  const { settings, selectedCharacterId } = useGameStore();
   const router = useRouter();
-  const { settings } = useGameStore();
+  const attempt = useRef(0);
+  const inProgress = useRef(false);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [progress, setProgress] = useState(0);
   const { t } = useI18n();
 
   // Memoize particles to avoid re-renders
@@ -44,15 +53,39 @@ export default function HomePage() {
     };
   }, [settings.musicVolume, settings.musicEnabled, settings.sfxVolume, settings.sfxEnabled]);
 
-  const handleStart = () => {
-    router.push('/characters');
-  };
+  useEffect(() => () => { attempt.current += 1; }, []);
+
+  async function startGame(event?: MouseEvent<HTMLAnchorElement>) {
+    if (event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey) return;
+    event?.preventDefault();
+    if (inProgress.current) return;
+    inProgress.current = true;
+    void audioManager.play('sfx_ui_click', 'ui', { volume: 0.6 }).catch(() => {});
+    const current = ++attempt.current;
+    setFailed(false);
+    setProgress(0);
+    setLoading(true);
+    if (navigator.onLine) router.prefetch('/characters');
+    try {
+      await warmSelectionArt(selectedCharacterId, (value) => {
+        if (current === attempt.current) setProgress(value);
+      });
+      // The last real progress update gets time to paint before changing routes.
+      await new Promise((resolve) => setTimeout(resolve, settings.reduceMotion ? 35 : 320));
+      if (current === attempt.current) {
+        if (navigator.onLine) router.push('/characters');
+        else window.location.assign('/characters');
+      }
+    } catch {
+      if (current === attempt.current) {
+        inProgress.current = false;
+        setFailed(true);
+      }
+    }
+  }
 
   return (
     <div className={`${styles.titleScreen} ${settings.reduceMotion ? styles.reduceMotion : ''}`}>
-      {/* Cover image as fullscreen background */}
-      <div className={styles.coverImage} />
-
       {/* Subtle gradient overlay for readability */}
       <div className={styles.overlay} />
 
@@ -67,16 +100,32 @@ export default function HomePage() {
         ))}
       </div>
 
-      {/* Play button - videogame cartoon style */}
-      <main className={styles.main}>
-        <button
+      <div className={styles.keyArt} data-cover-frame>
+        <div className={styles.coverImage} />
+        <main className={styles.main}>
+        <h1 className="sr-only">Astra Artillery</h1>
+        <Link
+          href="/characters"
           className={styles.btnPlay}
-          onClick={handleStart}
+          onClick={startGame}
           aria-label={t('common.play').toUpperCase()}
         >
           {t('common.play').toUpperCase()}
-        </button>
-      </main>
+        </Link>
+        </main>
+      </div>
+
+      {!loading && <InstallAstra />}
+
+      {loading && (
+        <IllustratedLoading
+          title={failed ? 'Não foi possível carregar os heróis' : 'Carregando heróis'}
+          progress={progress}
+          error={failed}
+          reduceMotion={settings.reduceMotion}
+          onRetry={() => startGame()}
+        />
+      )}
 
       {/* Discreet footer */}
       <footer className={styles.footer}>

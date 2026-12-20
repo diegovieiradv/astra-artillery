@@ -13,6 +13,7 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${E2E_PORT}`,
     locale: 'pt-BR',
+    launchOptions: process.env.ASTRA_CHROMIUM_PATH ? { executablePath: process.env.ASTRA_CHROMIUM_PATH } : undefined,
     trace: 'on-first-retry',
     contextOptions: {
       reducedMotion: 'reduce',
@@ -25,7 +26,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run dev -- --port ${E2E_PORT}`,
+    command: `npm run dev -- --hostname 127.0.0.1 --port ${E2E_PORT}`,
     url: `http://127.0.0.1:${E2E_PORT}`,
     reuseExistingServer: false,
     timeout: 180000,

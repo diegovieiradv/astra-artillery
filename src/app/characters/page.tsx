@@ -1,125 +1,150 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useGameStore, useBattleStore } from '@/stores/gameStore';
+import { useGameStore } from '@/stores/gameStore';
 import { getAllCharacters } from '@/game/characters/registry';
+import { CHARACTER_ROLES } from '@/types/character';
+import { cardArt, heroArt, HERO_ORDER, warmMapArt } from './selectionAssets';
+import { IllustratedLoading } from '@/components/loading/IllustratedLoading';
+import { audioManager } from '@/utils/audio';
 import styles from './page.module.css';
 
-export const dynamic = 'force-dynamic';
-
-const CHARACTER_ORDER = ['kai', 'luna', 'torn', 'zephyr', 'pyra', 'bolt', 'mira', 'rook', 'nova', 'drax'] as const;
+const registry = getAllCharacters();
+const characters = HERO_ORDER.flatMap((id) => registry.filter((character) => character.id === id));
+const ATTRIBUTES = [
+  ['health', 'Vida'],
+  ['attack', 'Ataque'],
+  ['defense', 'Defesa'],
+  ['mobility', 'Mobilidade'],
+] as const;
 
 export default function CharactersPage() {
   const router = useRouter();
-  const { selectedCharacterId, selectCharacter } = useGameStore();
-  const { setBattleConfig } = useBattleStore();
-  const characters = getAllCharacters();
-  const [selectedId, setSelectedId] = useState<string>(selectedCharacterId || 'kai');
+  const savedId = useGameStore((state) => state.selectedCharacterId);
+  const selectCharacter = useGameStore((state) => state.selectCharacter);
+  const reduceMotion = useGameStore((state) => state.settings.reduceMotion);
+  const [selectedId, setSelectedId] = useState<string | null>(savedId);
+  const [mapLoading, setMapLoading] = useState(false);
+  const [mapError, setMapError] = useState(false);
+  const [mapPercent, setMapPercent] = useState(0);
+  const mapAttempt = useRef(0);
 
-  useEffect(() => {
-    if (selectedCharacterId) {
-      setSelectedId(selectedCharacterId);
-    } else {
-      setSelectedId('kai');
-      selectCharacter('kai');
+  useEffect(() => setSelectedId(savedId), [savedId]);
+  useEffect(() => () => { mapAttempt.current += 1; }, []);
+
+  const selected = characters.find((character) => character.id === selectedId) ?? characters[0];
+
+  async function openMap() {
+    const current = ++mapAttempt.current;
+    void audioManager.play('sfx_ui_click', 'ui', { volume: 0.6 }).catch(() => {});
+    setMapError(false);
+    setMapPercent(0);
+    setMapLoading(true);
+    if (navigator.onLine) router.prefetch('/map');
+    try {
+      await warmMapArt((value) => {
+        if (current === mapAttempt.current) setMapPercent(value);
+      });
+      await new Promise((resolve) => setTimeout(resolve, reduceMotion ? 35 : 320));
+      if (current === mapAttempt.current) {
+        selectCharacter(selected.id);
+        if (navigator.onLine) router.push('/map');
+        else window.location.assign('/map');
+      }
+    } catch {
+      if (current === mapAttempt.current) setMapError(true);
     }
-  }, [selectedCharacterId, selectCharacter]);
+  }
 
-  const handleSelect = useCallback((id: string) => {
-    setSelectedId(id);
-  }, []);
-
-  const handleConfirm = useCallback(() => {
-    if (!selectedId) return;
-    const selectedChar = characters.find((c) => c.id === selectedId);
-    const cpuCharacter = characters.find((c) => c.id !== selectedId) || characters[1];
-
-    if (!selectedChar || !cpuCharacter) return;
-
-    selectCharacter(selectedId);
-    setBattleConfig({
-      playerCharacter: selectedChar,
-      cpuCharacter,
-      levelId: 'arena_1',
-      difficulty: 'normal',
-    });
-    router.push('/map');
-  }, [selectedId, selectCharacter, characters, setBattleConfig, router]);
+  function navigateOptions(event: KeyboardEvent<HTMLDivElement>) {
+    const current = characters.findIndex(({ id }) => id === selected.id);
+    let next: number;
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown': next = (current + 1) % characters.length; break;
+      case 'ArrowLeft':
+      case 'ArrowUp': next = (current + characters.length - 1) % characters.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = characters.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    setSelectedId(characters[next].id);
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]')[next]?.focus();
+  }
 
   return (
-    <div className={styles.page}>
-      {/* Layer 1: Background */}
-      <div className={styles.backgroundLayer}>
-        <AnimatePresence mode="wait">
-          <motion.img
-            key={selectedId}
-            src={`/images/character-select/backgrounds/fundo-personagem-${selectedId}.png`}
-            alt=""
-            className={styles.backgroundImage}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-          />
-        </AnimatePresence>
-      </div>
+    <main className={styles.page}>
+      <div className={styles.inner}>
+        <header className={styles.header}>
+          <Link href="/" className="astra-button astra-button-light" aria-label="Voltar">← Início</Link>
+          <div>
+            <p className="astra-kicker">Astra Artillery · Etapa 01</p>
+            <h1>Escolha seu herói</h1>
+          </div>
+        </header>
 
-      {/* Back button */}
-      <Link href="/" className={styles.backBtn} aria-label="Voltar">
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          aria-hidden="true"
-        >
-          <path
-            d="M19 12H5M12 19l-7-7 7-7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <span>VOLTAR</span>
-      </Link>
+        <div className={styles.layout}>
+          <section className={styles.roster} aria-labelledby="heroes-heading">
+            <h2 id="heroes-heading">Heróis de Astra</h2>
+            <p>Toque em um card para ver o herói e seus atributos.</p>
+            <div className={styles.cards} role="listbox" aria-label="Selecionar personagem" onKeyDown={navigateOptions}>
+              {characters.map(({ id, name }) => (
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={selected.id === id}
+                  aria-label={`Personagem ${name}`}
+                  tabIndex={selected.id === id ? 0 : -1}
+                  key={id}
+                  className={styles.card}
+                  onClick={() => setSelectedId(id)}
+                >
+                  <img {...cardArt(id)} draggable={false} />
+                  {selected.id === id && <span className={styles.tick} aria-hidden="true">✓</span>}
+                </button>
+              ))}
+            </div>
+          </section>
 
-      {/* Layer 2: Cards — individually positioned over background art */}
-      <div className={styles.cardsOverlay} role="listbox" aria-label="Selecionar personagem">
-        {CHARACTER_ORDER.map((id) => (
-          <button
-            key={id}
-            onClick={() => handleSelect(id)}
-            className={`${styles.card} ${styles[`card${id.charAt(0).toUpperCase() + id.slice(1)}`]} ${selectedId === id ? styles.cardSelected : ''}`}
-            role="option"
-            aria-selected={selectedId === id}
-            aria-label={`Personagem ${id}`}
-          >
-            <img
-              src={`/images/character-select/cards/personagem-${id}.png`}
-              alt={id}
-              draggable={false}
-            />
-          </button>
-        ))}
+          <section className={styles.preview} aria-labelledby="hero-name" data-character={selected.id}>
+            <div className={styles.art}>
+              <img
+                key={selected.id}
+                {...heroArt(selected.id, `Ilustração de ${selected.name}`)}
+                draggable={false}
+              />
+            </div>
+            <div className={styles.details}>
+              <div aria-live="polite">
+                <p className="astra-kicker">{CHARACTER_ROLES[selected.role].label}</p>
+                <h2 id="hero-name">{selected.name}</h2>
+                <dl className={styles.attributes}>
+                  {ATTRIBUTES.map(([key, label]) => (
+                    <div key={key}><dt>{label}</dt><dd>{selected.stats[key]}</dd></div>
+                  ))}
+                </dl>
+                <p className={styles.ability}><strong>{selected.specialAbility.name}</strong>{selected.specialAbility.description}</p>
+              </div>
+              <button
+                type="button"
+                className="astra-button"
+                aria-label="Confirmar herói"
+                disabled={mapLoading}
+                onClick={openMap}
+              >
+                Ir para o mapa →
+              </button>
+            </div>
+          </section>
+        </div>
       </div>
-
-      {/* Layer 3: Confirm button */}
-      <div className={styles.confirmOverlay}>
-        <button
-          onClick={handleConfirm}
-          disabled={!selectedId}
-          className={styles.confirmBtn}
-          aria-label="Confirmar herói"
-        >
-          <img
-            src="/images/character-select/ui/botao-selecao-personagem.png"
-            alt="Confirmar herói"
-            draggable={false}
-          />
-        </button>
-      </div>
-    </div>
+      {mapLoading && (
+        <IllustratedLoading title={mapError ? 'Não foi possível carregar o mapa' : 'Carregando o mapa'}
+          progress={mapPercent} error={mapError} onRetry={openMap} reduceMotion={reduceMotion} />
+      )}
+    </main>
   );
 }

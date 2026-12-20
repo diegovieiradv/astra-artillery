@@ -1,0 +1,56 @@
+{
+  "verdant_guardian": {
+    "name": "Guardião Verdante",
+    "line": "A floresta ouviu os seus passos.",
+    "variant": "m5",
+    "pitch": 24,
+    "speed": 130,
+    "color": "#93ca80",
+    "effect": "vine"
+  },
+  "crystal_titan": {
+    "name": "Titã de Cristal",
+    "line": "Até a pedra sabe recuar. E você?",
+    "variant": "m3",
+    "pitch": 18,
+    "speed": 129,
+    "color": "#d3a9ff",
+    "effect": "prism"
+  },
+  "frost_wyrm": {
+    "name": "Dragão de Gelo",
+    "line": "O frio aqui tem memória.",
+    "variant": "f4",
+    "pitch": 39,
+    "speed": 135,
+    "color": "#aadfff",
+    "effect": "ice"
+  },
+  "magma_lord": {
+    "name": "Senhor da Magma",
+    "line": "O chão vai acordar.",
+    "variant": "m1",
+    "pitch": 21,
+    "speed": 156,
+    "color": "#ff945f",
+    "effect": "forge"
+  },
+  "storm_sovereign": {
+    "name": "Soberano da Tempestade",
+    "line": "Escute. O céu já respondeu.",
+    "variant": "m4",
+    "pitch": 39,
+    "speed": 181,
+    "color": "#97afff",
+    "effect": "thunder"
+  },
+  "void_archon": {
+    "name": "Arconte do Vazio",
+    "line": "Nem toda estrela encontra a saída.",
+    "variant": "m2",
+    "pitch": 26,
+    "speed": 123,
+    "color": "#d5b2fc",
+    "effect": "void"
+  }
+}

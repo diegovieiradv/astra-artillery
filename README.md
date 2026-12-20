@@ -321,3 +321,24 @@ MIT License — ver [LICENSE](LICENSE).
 ---
 
 *Desenvolvido com ❤️ usando tecnologias web modernas*
+
+### Entrada ilustrada, áudio e vozes
+
+O fluxo principal usa três telas de carregamento: abertura → heróis → mapa → arena.
+A arena seleciona o cenário original pelo ID da fase. Os retratos WebP em
+`public/images/character-select/compact` são versões leves da arte PNG original.
+As falas de entrada são originais. Heróis e rivais estão em `src/game/presentation/intros.json` e os chefes em `src/game/presentation/bossIntros.json`;
+os MP3 sintéticos de protótipo são servidos com o jogo. Herói e adversário falam em sequência, sem impedir a partida. O diálogo permanece legível
+sem áudio e as animações respeitam a preferência por movimento reduzido.
+
+As faixas e os efeitos foram sintetizados para o projeto, sem amostras externas.
+Eles podem ser regenerados com `python scripts/generate-astra-audio.py` (NumPy e
+FFmpeg). Para regenerar as falas, use `python scripts/render-hero-voices.py`
+(eSpeak NG com português brasileiro e FFmpeg).
+
+### Instalação
+
+Use **Instalar jogo** na abertura do build publicado em HTTPS, ou a opção de
+instalação do navegador. O primeiro acesso precisa de internet. O service worker
+prepara as artes e os áudios da campanha e guarda as páginas visitadas; o modo
+offline pode depender de os recursos da versão já terem sido carregados.

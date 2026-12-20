@@ -1,12 +1,15 @@
 'use client';
 
 import { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useSWUpdate } from '@/hooks/useSWUpdate';
 import styles from './UpdateBanner.module.css';
 
 export function UpdateBanner() {
   const { isUpdateAvailable, isUpdated, applyUpdate } = useSWUpdate();
   const [dismissed, setDismissed] = useState(false);
+  const pathname = usePathname();
+  if (['/characters', '/map', '/game'].includes(pathname)) return null;
 
   if (dismissed || (!isUpdateAvailable && !isUpdated)) return null;
 

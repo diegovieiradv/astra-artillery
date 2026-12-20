@@ -3,152 +3,73 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { default as dynamicImport } from 'next/dynamic';
 import { useGameStore, useBattleStore } from '@/stores/gameStore';
 import { getAllCharacters } from '@/game/characters/registry';
-import { GameLoader } from '@/components/loading/GameLoader';
+import type { LevelConfig } from '@/game/data/levels';
+import { IllustratedLoading } from '@/components/loading/IllustratedLoading';
+import WorldMapClient from './WorldMapClient';
+import { audioManager } from '@/utils/audio';
 import styles from './page.module.css';
 
-const WorldMapClient = dynamicImport(() => import('./WorldMapClient'), {
-  ssr: false,
-  loading: () => (
-    <div style={{ 
-      minHeight: '100vh', 
-      display: 'flex', 
-      alignItems: 'center', 
-      justifyContent: 'center',
-      background: '#1a0f00'
-    }}>
-      <div style={{ 
-        display: 'flex', 
-        flexDirection: 'column', 
-        alignItems: 'center', 
-        gap: '1.5rem',
-        color: '#f97316'
-      }}>
-        <svg width="80" height="80" viewBox="0 0 120 120" style={{ animation: 'pulse 2s ease-in-out infinite' }}>
-          <circle cx="60" cy="60" r="50" fill="none" stroke="currentColor" strokeWidth="4"/>
-          <path d="M60 20 L60 55 M45 40 L60 55 L75 40" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
-          <circle cx="60" cy="60" r="12" fill="currentColor"/>
-          <circle cx="60" cy="60" r="4" fill="#1a0f00"/>
-        </svg>
-        <p style={{ fontFamily: 'system-ui, sans-serif', fontSize: '1.125rem', fontWeight: 500 }}>Carregando mapa...</p>
-      </div>
-      <style jsx>{`
-        @keyframes pulse {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.05); }
-        }
-      `}</style>
-    </div>
-  ),
-});
-
-export const dynamic = 'force-dynamic';
+const characters = getAllCharacters();
 
 export default function MapPage() {
   const router = useRouter();
   const { unlockedLevels, completedLevels, selectedCharacterId } = useGameStore();
-  const { setBattleConfig } = useBattleStore();
-  const [showCharSelect, setShowCharSelect] = useState(false);
+  const reduceMotion = useGameStore((state) => state.settings.reduceMotion);
+  const setBattleConfig = useBattleStore((state) => state.setBattleConfig);
   const [hydrated, setHydrated] = useState(false);
-  const characters = getAllCharacters();
+  const [launching, setLaunching] = useState(false);
+  const player = characters.find(({ id }) => id === selectedCharacterId);
 
   useEffect(() => {
-    let mounted = true;
-
-    if (useGameStore.persist.hasHydrated()) {
-      if (mounted) setHydrated(true);
-      return () => { mounted = false; };
-    }
-
-    const unsub = useGameStore.persist.onFinishHydration(() => {
-      if (mounted) setHydrated(true);
-    });
-    return () => { mounted = false; unsub(); };
+    const stop = useGameStore.persist.onFinishHydration(() => setHydrated(true));
+    setHydrated(useGameStore.persist.hasHydrated());
+    return stop;
   }, []);
 
   useEffect(() => {
-    if (hydrated && !selectedCharacterId) {
-      router.replace('/characters');
-    }
-  }, [hydrated, selectedCharacterId, router]);
+    if (hydrated && !player) router.replace('/characters');
+  }, [hydrated, player, router]);
 
-  if (!hydrated) {
-    return (
-      <div className={styles.page}>
-        <div className={styles.loading}>
-          <div className={styles.spinner} />
-          <p>Carregando mapa...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!selectedCharacterId) {
-    return null;
-  }
-
-  const handleCharacterChange = () => {
-    router.push('/characters');
-  };
-
-  const handleStartBattle = (data: { levelId: string; levelNumber: number; difficulty: string; cpuCharacterId: string }) => {
-    const level = data;
-    const battleStore = useBattleStore.getState();
-    const { playerCharacter } = battleStore;
-    if (!playerCharacter) {
-      router.push('/characters');
-      return;
-    }
-    
-    const cpuChar = characters.find(c => c.id === level.cpuCharacterId) || characters[1];
-    
+  function launch(level: LevelConfig) {
+    if (!player) return;
+    const cpu = characters.find(({ id }) => id === level.cpuCharacterId && id !== player.id) ??
+      characters.find(({ id }) => id !== player.id);
+    if (!cpu) return;
+    setLaunching(true);
+    void audioManager.play('sfx_ui_click', 'ui', { volume: 0.6 }).catch(() => {});
     setBattleConfig({
-      playerCharacter,
-      cpuCharacter: cpuChar,
-      levelId: level.levelId,
-      difficulty: level.difficulty as 'easy' | 'normal' | 'hard',
+      playerCharacter: player,
+      cpuCharacter: cpu,
+      levelId: level.arenaId,
+      difficulty: level.difficulty,
     });
-    
-    router.push('/game');
-  };
-
-  const handleMapReady = (data: { unlockedLevels: string[]; completedLevels: Record<string, { stars: number; bestTurns: number; bestDamage: number }>; currentLevelId?: string }) => {
-    // WorldMapScene is ready, data is already in store
-  };
+    try {
+      sessionStorage.setItem('astra-current-battle', JSON.stringify({
+        playerId: player.id, cpuId: cpu.id, levelId: level.arenaId,
+      }));
+    } catch { /* Local storage may be unavailable in private contexts. */ }
+    if (navigator.onLine) router.push('/game');
+    else window.location.assign('/game');
+  }
 
   return (
-    <div className={styles.page}>
-      {/* Floating back button */}
-      <Link href="/" className={styles.backBtn} aria-label="Voltar">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-          <path d="M19 12H5M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-      </Link>
-
-      {/* Floating character change button */}
-      <button 
-        className={styles.changeCharBtn} 
-        onClick={handleCharacterChange}
-        aria-label="Trocar personagem"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" strokeLinecap="round" strokeLinejoin="round"/>
-          <circle cx="9" cy="7" r="4" strokeLinecap="round" strokeLinejoin="round"/>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87" strokeLinecap="round" strokeLinejoin="round"/>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-      </button>
-
-      <main className={styles.main}>
-        <WorldMapClient
-          unlockedLevels={unlockedLevels}
-          completedLevels={completedLevels}
-          currentLevelId={unlockedLevels[unlockedLevels.length - 1] || 'arena_1'}
-          onStartBattle={handleStartBattle}
-        />
-      </main>
-    </div>
+    <main className={styles.page}>
+      {hydrated && player ? (
+        <div className={styles.inner}>
+          <header className={styles.header}>
+            <Link href="/characters" className="astra-button astra-button-light">← Heróis</Link>
+            <div>
+              <p className="astra-kicker">Astra Artillery · Etapa 02</p>
+              <h1>Mapa de Astra</h1>
+            </div>
+            <p className={styles.hero}>Herói: <strong>{player.name}</strong></p>
+          </header>
+          <WorldMapClient unlockedLevels={unlockedLevels} completedLevels={completedLevels} onStartBattle={launch} reduceMotion={reduceMotion} />
+        </div>
+      ) : <IllustratedLoading title="Abrindo o mapa" progress={0} />}
+      {launching && <IllustratedLoading title="Preparando a arena" progress={0} reduceMotion={reduceMotion} />}
+    </main>
   );
 }

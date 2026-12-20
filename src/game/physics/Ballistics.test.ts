@@ -51,6 +51,16 @@ describe('Ballistics Physics', () => {
       expect(lastWithWind.x).toBeGreaterThan(lastNoWind.x);
     });
 
+    it('a full-power cartoon shot can cross a typical arena', () => {
+      const points = calculateTrajectory({ ...mockParams, power: 100, startX: 200, startY: 880 });
+      expect(points.some(({ x, y }) => x >= 1650 && y < 940)).toBe(true);
+    });
+
+    it('an opponent facing left can reach the opposite side', () => {
+      const points = calculateTrajectory({ ...mockParams, angle: 135, power: 100, startX: 1720, startY: 880 });
+      expect(points.some(({ x, y }) => x <= 270 && y < 940)).toBe(true);
+    });
+
     it('higher power reaches further', () => {
       const lowPower = calculateTrajectory({ ...mockParams, power: 30 });
       const highPower = calculateTrajectory({ ...mockParams, power: 80 });

@@ -1,0 +1,23 @@
+<svg viewBox="0 0 512 512" width="512" height="512" xmlns="http://www.w3.org/2000/svg">
+  <title>Ícone Astra Artillery</title>
+  <defs>
+    <radialGradient id="bg" cx="45%" cy="29%" r="80%">
+      <stop stop-color="#663e70"/><stop offset="1" stop-color="#241629"/>
+    </radialGradient>
+    <linearGradient id="gold" x2=".4" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff5bb"/><stop offset=".53" stop-color="#ffd06a"/><stop offset="1" stop-color="#eb883d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="179" fill="#422946" stroke="#855055" stroke-width="5"/>
+  <circle cx="256" cy="256" r="162" fill="none" stroke="#ca824e" stroke-width="5"/>
+  <path d="M256 92l11 33 31 11-31 11-11 33-11-33-31-11 31-11z" fill="#ffe6a4" stroke="#794235" stroke-width="5"/>
+  <path d="M116 258l56 9-27 8 42 15-64 1zm280 0-56 9 27 8-42 15 64 1z" fill="#d88b4a" stroke="#391f34" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M255 148 L364 361 H313 L291 314 H218 L195 361 H147 Z M235 273 H274 L255 224 Z"
+    fill="#240f1d" fill-rule="evenodd" stroke="#240f1d" stroke-width="21" stroke-linejoin="round" transform="translate(0 12)"/>
+  <path d="M255 148 L364 361 H313 L291 314 H218 L195 361 H147 Z M235 273 H274 L255 224 Z"
+    fill="url(#gold)" fill-rule="evenodd" stroke="#45293b" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M255 161l-89 182M254 168l22 44" fill="none" stroke="#fff4c0" stroke-width="6" stroke-linecap="round" opacity=".85"/>
+  <path d="M256 369l9 17 19 3-14 13 3 19-17-9-17 9 3-19-14-13 19-3z" fill="#f6b963" stroke="#3f283d" stroke-width="4"/>
+  <g fill="#ffd99c"><circle cx="116" cy="160" r="5"/><circle cx="393" cy="159" r="5"/><circle cx="113" cy="349" r="4"/><circle cx="399" cy="348" r="4"/></g>
+</svg>

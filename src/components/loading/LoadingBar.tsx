@@ -55,7 +55,7 @@ interface LoadingSpinnerProps {
   className?: string;
 }
 
-export function LoadingSpinner({ size = 40, color = '#4ade80', className = '' }: LoadingSpinnerProps) {
+export function LoadingSpinner({ size = 40, color = '#ffcf73', className = '' }: LoadingSpinnerProps) {
   return (
     <motion.div
       className={className}

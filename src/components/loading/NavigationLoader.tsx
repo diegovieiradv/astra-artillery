@@ -14,7 +14,8 @@ export function NavigationLoader() {
     if (pathname === prevPathname.current) return;
     prevPathname.current = pathname;
 
-    if (state === 'loading') return;
+    // The opening has real asset progress and the arena has its own loading state.
+    if (['/characters', '/map', '/game'].includes(pathname) || state === 'loading') return;
 
     const phase = getPhaseFromPath(pathname);
     startLoading(phase, { showPercent: true });

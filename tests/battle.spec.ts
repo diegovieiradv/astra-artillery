@@ -16,13 +16,13 @@ test.describe('Fluxo Principal do Jogo', () => {
     await page.goto('/');
     await expect(page.locator('text=ASTRA').first()).toBeVisible({ timeout: 10000 });
     await expect(page.locator('text=ARTILLERY').first()).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('button:has-text("JOGAR")')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('link', { name: 'Jogar' })).toBeVisible({ timeout: 10000 });
   });
 
   test('Clicar JOGAR navega para seleção de personagem', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('button:has-text("JOGAR")')).toBeVisible({ timeout: 10000 });
-    await page.locator('button:has-text("JOGAR")').click();
+    await expect(page.getByRole('link', { name: 'Jogar' })).toBeVisible({ timeout: 10000 });
+    await page.getByRole('link', { name: 'Jogar' }).click();
     await expect(page).toHaveURL(/\/characters/, { timeout: 15000 });
     await page.waitForSelector('[role="listbox"]', { timeout: 10000 });
   });
@@ -116,27 +116,14 @@ test.describe('Golden Path - Mapa → Fase → Recompensa', () => {
     }, SAVE_DATA);
   });
 
-  test('Mapa mostra GREEN VALLEY e canvas do Phaser', async ({ page }) => {
-    test.setTimeout(120000);
-    // Ensure localStorage is set right before navigation
-    await page.goto('/', { waitUntil: 'commit' });
-    await page.evaluate((data) => {
-      localStorage.setItem('astra-artillery-save', JSON.stringify(data));
-    }, SAVE_DATA);
+  test('Recupera o herói salvo ao recarregar o mapa e abre a fase', async ({ page }) => {
     await page.goto('/map');
-    // Reload to force fresh Zustand hydration from localStorage
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    // Manually sync Zustand store from localStorage to bypass hydration timing issues
-    await page.evaluate((data) => {
-      // @ts-ignore - access internal Zustand store
-      const store = window.__ZUSTAND_STORES__?.gameStore;
-      if (store?.setState) store.setState(data, true);
-    }, SAVE_DATA);
-    // Wait for the header h1 which only renders when selectedCharacterId is set
-    const h1 = page.locator('h1:has-text("GREEN VALLEY")');
-    await h1.waitFor({ timeout: 120000 });
-    await expect(h1).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('canvas')).toBeVisible({ timeout: 30000 });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Mapa de Astra' })).toBeVisible();
+    await expect(page.getByText('Kai', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Nível 1:/ }).click();
+    await expect(page).toHaveURL(/\/game/);
+    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30000 });
   });
 
   test('Página de perfil mostra estatísticas do jogador', async ({ page }) => {

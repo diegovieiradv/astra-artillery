@@ -1,0 +1,52 @@
+.entrance {
+  position: absolute; z-index: 25; top: clamp(66px, 12vh, 100px); left: clamp(9px, 4vw, 48px);
+  display: grid; grid-template-columns: 53px 1fr; align-items: center; gap: 11px;
+  max-width: min(375px, calc(100% - 18px)); padding: 8px 13px 8px 8px;
+  color: var(--astra-ink); background: var(--astra-paper); border: 2px solid var(--astra-ink);
+  border-radius: 15px; box-shadow: 0 5px 0 var(--astra-ink), inset 0 0 0 2px var(--hero-accent);
+  pointer-events: none;
+  animation-duration: 510ms; animation-fill-mode: both; animation-timing-function: cubic-bezier(.17,.74,.26,1.16);
+}
+.portrait { height: 69px; overflow: hidden; border-radius: 7px; border: 2px solid var(--astra-ink); background: var(--hero-accent); }
+.portrait img { width: 100%; height: auto; display: block; }
+.entrance strong { display: block; font-size: 1.14rem; line-height: 1.1; }
+.line { margin-top: 4px; font-size: .85rem; line-height: 1.32; }
+.entrance[data-effect='fire'] { animation-name: fire; }
+.entrance[data-effect='moon'] { animation-name: moon; }
+.entrance[data-effect='shadow'] { animation-name: shadow; }
+.entrance[data-effect='wind'] { animation-name: wind; }
+.entrance[data-effect='spark'] { animation-name: spark; }
+.entrance[data-effect='bolt'] { animation-name: bolt; }
+.entrance[data-effect='magic'] { animation-name: magic; }
+.entrance[data-effect='stone'] { animation-name: stone; }
+.entrance[data-effect='star'] { animation-name: star; }
+.entrance[data-effect='dusk'] { animation-name: dusk; }
+@keyframes fire { from { opacity: 0; transform: translateY(34px) scale(.83); } 70% { transform: translateY(-5px) scale(1.03); } to { transform: none; } }
+@keyframes moon { from { opacity: 0; transform: translate(-26px, 18px) rotate(-9deg); } to { transform: none; } }
+@keyframes shadow { from { opacity: 0; filter: blur(8px); transform: scaleX(.7); } to { filter: blur(0); transform: none; } }
+@keyframes wind { from { opacity: 0; transform: translateX(-60px) skewX(12deg); } to { transform: none; } }
+@keyframes spark { from { opacity: 0; transform: scale(.5); } 55% { transform: scale(1.1) rotate(4deg); } to { transform: none; } }
+@keyframes bolt { from { opacity: 0; transform: translateX(52px) skewX(-15deg); } 45% { transform: translateX(-7px); } to { transform: none; } }
+@keyframes magic { from { opacity: 0; transform: rotate(-18deg) scale(.72); } to { transform: none; } }
+@keyframes stone { from { opacity: 0; transform: translateY(-48px); } 58% { transform: translateY(4px) scaleY(.93); } to { transform: none; } }
+@keyframes star { from { opacity: 0; transform: translate(24px,-32px) rotate(12deg); } 64% { transform: rotate(-5deg); } to { transform: none; } }
+@keyframes dusk { from { opacity: 0; transform: perspective(230px) rotateY(-44deg); } to { transform: none; } }
+.entrance[data-reduce-motion='true'] { animation: none; }
+@media (prefers-reduced-motion: reduce) { .entrance { animation: none; } }
+@media (max-height: 480px) { .entrance { top: 52px; } .portrait { height: 52px; } }
+
+.entrance[data-side='enemy'], .entrance[data-side='boss'] { left: auto; right: clamp(9px, 4vw, 48px); }
+.entrance[data-side='boss'] { border-width: 3px; }
+.portrait b { display: grid; height: 100%; place-items: center; font-size: 2rem; color: #3c2432; }
+.entrance[data-effect='vine'] { animation-name: vine; }
+.entrance[data-effect='prism'] { animation-name: prism; }
+.entrance[data-effect='ice'] { animation-name: ice; }
+.entrance[data-effect='forge'] { animation-name: forge; }
+.entrance[data-effect='thunder'] { animation-name: thunder; }
+.entrance[data-effect='void'] { animation-name: voidEntry; }
+@keyframes vine { from { opacity: 0; transform: translateY(27px) scaleY(.5); } 65% { transform: scaleY(1.08); } to { transform: none; } }
+@keyframes prism { from { opacity: 0; transform: rotate(24deg) scale(.56); } to { transform: none; } }
+@keyframes ice { from { opacity: 0; filter: brightness(1.6); transform: translateX(35px); } to { filter: none; transform: none; } }
+@keyframes forge { from { opacity: 0; transform: translateY(18px) scale(.85); } 58% { transform: translateX(-8px) scale(1.04); } 72% { transform: translateX(6px); } to { transform: none; } }
+@keyframes thunder { from { opacity: 0; transform: translate(32px,-32px); } 50% { opacity: 1; transform: translate(-5px,4px); } to { transform: none; } }
+@keyframes voidEntry { from { opacity: 0; transform: scale(.34); filter: contrast(1.6); } 68% { transform: scale(1.08); } to { filter: none; transform: none; } }

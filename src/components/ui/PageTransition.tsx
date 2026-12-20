@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import styles from './PageTransition.module.css';
 
@@ -62,10 +63,14 @@ export function PageTransition({
 }
 
 export function LayoutTransition({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  // The game routes must have a single live tree, especially when the Phaser canvas mounts.
+  if (['/', '/characters', '/map', '/game'].includes(pathname)) return <>{children}</>;
+
   return (
     <AnimatePresence mode="popLayout">
       <motion.div
-        key={typeof window !== 'undefined' ? window.location.pathname : '/'}
+        key={pathname}
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -20 }}
