@@ -1,4 +1,4 @@
-const CACHE_NAME = 'astra-artillery-v18';
+const CACHE_NAME = 'astra-artillery-v19';
 const ARENA_ART_REVISION = '5';
 const HEROES = ['kai', 'luna', 'torn', 'zephyr', 'pyra', 'bolt', 'mira', 'rook', 'nova', 'drax'];
 const BOSSES = ['verdant_guardian', 'crystal_titan', 'frost_wyrm', 'magma_lord', 'storm_sovereign', 'void_archon'];

@@ -109,9 +109,10 @@ export default function LoadoutPage() {
   }
 
   const currentCategory = UPGRADE_TABS.find(c => c.id === activeTab);
-  const currentLevel = currentCategory ? getUpgradeLevel(activeTab as any) : 0;
-  const nextCost = currentCategory ? getUpgradeCost(activeTab as any) : 0;
-  const currentStats = currentCategory ? getUpgradeStats(activeTab as any) : {};
+  const upgradeCategory = activeTab === 'cosmetics' ? null : activeTab;
+  const currentLevel = upgradeCategory ? getUpgradeLevel(upgradeCategory) : 0;
+  const nextCost = upgradeCategory ? getUpgradeCost(upgradeCategory) : 0;
+  const currentStats = upgradeCategory ? getUpgradeStats(upgradeCategory) : {};
 
   const tabVariants = {
     inactive: { opacity: 0.6, scale: 1 },
