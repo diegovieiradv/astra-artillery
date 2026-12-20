@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { OnlineProfile } from '@/components/game/OnlineProfile';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
 import { getAllCharacters } from '@/game/characters/registry';
 import { getAllAchievements, getUnlockedAchievements, getTotalAchievementPoints } from '@/game/data/achievements';
@@ -11,6 +11,7 @@ import { getPlayerLevelConfig, getXpProgress } from '@/game/data/playerLevels';
 import { MAX_MASTERY_LEVEL, getMasteryLevelConfig, getMasteryXpProgress } from '@/game/data/characterMastery';
 import { getLevelsByRegion, REGIONS, REGION_ORDER } from '@/game/data/levels';
 import { getRankings, getMatchHistory, getMedals, type MatchHistoryEntry, type CombatMedal } from '@/game/data/ranking';
+import { WorkshopIcon } from '../workshop/WorkshopIcon';
 import styles from './page.module.css';
 
 type ProfileTab = 'stats' | 'rankings' | 'history' | 'medals';
@@ -99,22 +100,20 @@ export default function ProfilePage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
-          PERFIL
+          <small>ASTRA ARTILLERY</small>
+          Perfil
         </motion.h1>
         <div className={styles.currencyDisplay}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 6v6l4 2" />
-          </svg>
-          <span>{currency.toLocaleString()}</span>
+          <WorkshopIcon kind="coin" />
+          <span><small>ASTRA CREDITS</small><strong>{currency.toLocaleString('pt-BR')}</strong></span>
         </div>
       </header>
 
-      <nav className={styles.tabs} role="tablist">
+      <nav className={styles.tabs} role="tablist" aria-label="Seções do perfil">
         {([
-          ['stats', 'Estatisticas'],
-          ['rankings', 'Rankings'],
-          ['history', 'Historico'],
+          ['stats', 'Estatísticas'],
+          ['rankings', 'Ranking'],
+          ['history', 'Histórico'],
           ['medals', 'Medalhas'],
         ] as [ProfileTab, string][]).map(([tab, label]) => (
           <button
@@ -130,7 +129,7 @@ export default function ProfilePage() {
       </nav>
 
       <main className={styles.main}>
-        <p><OnlineProfile /></p>
+        <aside className={styles.onlineLink}><span>SALA ONLINE</span><OnlineProfile /></aside>
         {activeTab === 'stats' && (
           <>
         <section className={styles.section} aria-labelledby="profile-header">
@@ -142,7 +141,7 @@ export default function ProfilePage() {
           >
             <div className={styles.avatarContainer}>
               <div className={styles.avatar}>
-                {favoriteCharConfig ? favoriteCharConfig.avatarKey.slice(-1).toUpperCase() : 'K'}
+                <img src={`/images/character-select/compact/cards/personagem-${favoriteCharacter}.webp`} alt="" />
               </div>
               <motion.div 
                 className={styles.levelBadge}
@@ -155,6 +154,7 @@ export default function ProfilePage() {
             </div>
             <div className={styles.profileInfo}>
               <motion.h2 
+                id="profile-header"
                 className={styles.playerName}
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -214,16 +214,16 @@ export default function ProfilePage() {
           </motion.h2>
           <div className={styles.statsGrid}>
             {[
-              { label: 'Vitórias', value: statistics.totalWins.toLocaleString(), icon: '🏆', color: '#4ade80' },
-              { label: 'Derrotas', value: statistics.totalLosses.toLocaleString(), icon: '💀', color: '#f87171' },
-              { label: 'Precisão', value: `${accuracy}%`, icon: '🎯', color: '#60a5fa' },
-              { label: 'Batalhas', value: totalBattles.toLocaleString(), icon: '⚔️', color: '#a78bfa' },
-              { label: 'Estrelas', value: `${totalStars}/${maxStars}`, icon: '⭐', color: '#fbbf24' },
-              { label: 'Bosses', value: `${bossesDefeated}/6`, icon: '👑', color: '#f97316' },
-              { label: 'Dano Causado', value: statistics.totalDamageDealt.toLocaleString(), icon: '💥', color: '#fb923c' },
-              { label: 'Dano Recebido', value: statistics.totalDamageReceived.toLocaleString(), icon: '🛡️', color: '#34d399' },
-              { label: 'Especiais', value: statistics.specialsUsed.toLocaleString(), icon: '✨', color: '#a78bfa' },
-              { label: 'Vitórias Perfeitas', value: statistics.perfectWins.toLocaleString(), icon: '💎', color: '#22d3ee' },
+              { label: 'Vitórias', value: statistics.totalWins.toLocaleString(), icon: '🏆' },
+              { label: 'Derrotas', value: statistics.totalLosses.toLocaleString(), icon: '💀' },
+              { label: 'Taxa de vitória', value: `${accuracy}%`, icon: '🎯' },
+              { label: 'Batalhas', value: totalBattles.toLocaleString(), icon: '⚔️' },
+              { label: 'Estrelas', value: `${totalStars}/${maxStars}`, icon: '⭐' },
+              { label: 'Chefes', value: `${bossesDefeated}/6`, icon: '👑' },
+              { label: 'Dano Causado', value: statistics.totalDamageDealt.toLocaleString(), icon: '💥' },
+              { label: 'Dano Recebido', value: statistics.totalDamageReceived.toLocaleString(), icon: '🛡️' },
+              { label: 'Especiais', value: statistics.specialsUsed.toLocaleString(), icon: '✨' },
+              { label: 'Vitórias Perfeitas', value: statistics.perfectWins.toLocaleString(), icon: '💎' },
             ].map((stat, i) => (
               <motion.div 
                 key={stat.label}
@@ -231,10 +231,9 @@ export default function ProfilePage() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: 0.1 + i * 0.05 }}
-                style={{ borderColor: stat.color }}
               >
-                <span className={styles.statIcon} style={{ color: stat.color }}>{stat.icon}</span>
-                <span className={styles.statValue} style={{ color: stat.color }}>{stat.value}</span>
+                <span className={styles.statIcon}>{stat.icon}</span>
+                <span className={styles.statValue}>{stat.value}</span>
                 <span className={styles.statLabel}>{stat.label}</span>
               </motion.div>
             ))}
@@ -267,7 +266,6 @@ export default function ProfilePage() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, delay: 0.1 + i * 0.08 }}
-                  style={{ borderColor: region.color }}
                 >
                   <div className={styles.regionHeader}>
                     <span className={styles.regionIcon} style={{ color: region.color }}>{region.theme === 'nature' ? '🌿' : region.theme === 'desert' ? '🏜️' : region.theme === 'ice' ? '❄️' : region.theme === 'fire' ? '🔥' : region.theme === 'sky' ? '☁️' : '🌑'}</span>
@@ -379,17 +377,18 @@ export default function ProfilePage() {
               const progress = mastery.level >= MAX_MASTERY_LEVEL ? 100 : getMasteryXpProgress(mastery.level, mastery.xp).percent;
               
               return (
-                <motion.div 
+                <motion.button
+                  type="button"
+                  aria-pressed={favoriteCharacter === char.id}
                   key={char.id}
                   className={styles.masteryCard}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, delay: 0.1 + i * 0.05 }}
                   onClick={() => setFavoriteCharacter(char.id)}
-                  style={{ borderColor: char.stats.attack > 1 ? '#f87171' : char.stats.defense > 1 ? '#34d399' : char.stats.mobility > 1 ? '#60a5fa' : '#a78bfa' }}
                 >
                   <div className={styles.masteryAvatar}>
-                    {char.avatarKey.slice(-1).toUpperCase()}
+                    <img src={`/images/character-select/compact/cards/personagem-${char.id}.webp`} alt="" loading="lazy" />
                   </div>
                   <div className={styles.masteryInfo}>
                     <span className={styles.masteryName}>{char.name}</span>
@@ -404,7 +403,7 @@ export default function ProfilePage() {
                     />
                   </div>
                   {favoriteCharacter === char.id && <span className={styles.favoriteBadge}>★ FAVORITO</span>}
-                </motion.div>
+                </motion.button>
               );
             })}
           </div>
@@ -468,7 +467,7 @@ export default function ProfilePage() {
 
         {activeTab === 'history' && (
           <section className={styles.section}>
-            <h2 className={styles.sectionTitle}>HISTORICO DE PARTIDAS</h2>
+            <h2 className={styles.sectionTitle}>HISTÓRICO DE PARTIDAS</h2>
             {matchHistory.length === 0 ? (
               <p className={styles.emptyText}>Nenhuma partida registrada ainda.</p>
             ) : (
