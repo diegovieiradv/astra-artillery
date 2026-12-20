@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { LEVELS, REGION_ORDER, type LevelConfig, type RegionId } from '@/game/data/levels';
 import styles from './WorldMapClient.module.css';
 
@@ -33,7 +33,6 @@ const REGION_ART: Record<RegionId, { name: string; glyph: string; color: string 
 const DIFFICULTY = { easy: 'Fácil', normal: 'Normal', hard: 'Difícil' } as const;
 
 export default function WorldMapClient({ unlockedLevels, completedLevels, onStartBattle, reduceMotion }: WorldMapClientProps) {
-  const trail = useRef<HTMLDivElement>(null);
   const [regionId, setRegionId] = useState<RegionId>('green_valley');
   const [previewId, setPreviewId] = useState<number | null>(null);
 
@@ -55,16 +54,6 @@ export default function WorldMapClient({ unlockedLevels, completedLevels, onStar
   function explore(id: RegionId) {
     setRegionId(id);
     setPreviewId(null);
-    const viewport = trail.current;
-    const stages = LEVELS.filter((level) => level.regionId === id);
-    if (!viewport || !stages.length) return;
-    const points = stages.map((level) => PATH[level.id - 1][0]);
-    const centerX = (Math.min(...points) + Math.max(...points)) / 2;
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    viewport.scrollTo({
-      left: viewport.scrollWidth * centerX / 100 - viewport.clientWidth / 2,
-      behavior: reduceMotion || prefersReducedMotion ? 'instant' : 'smooth',
-    });
   }
 
   function preview(level: LevelConfig) {
@@ -72,68 +61,74 @@ export default function WorldMapClient({ unlockedLevels, completedLevels, onStar
     setPreviewId(level.id);
   }
 
+  function stageButton(level: LevelConfig, trail: boolean) {
+    const unlocked = isUnlocked(level);
+    const completed = completedLevels[level.arenaId];
+    const status = completed ? `${completed.stars} estrelas` : unlocked ? 'disponível' : 'bloqueada';
+    const [x, y] = PATH[level.id - 1];
+    return (
+      <button type="button" key={level.arenaId}
+        className={trail ? styles.marker : styles.phase}
+        style={trail ? { left: `${x}%`, top: `${y}%` } : undefined}
+        data-boss={level.isBoss} data-region={level.regionId}
+        data-highlight={level.regionId === regionId} data-completed={!!completed}
+        aria-label={`Nível ${level.id}: ${level.name} (${status})`}
+        title={`${level.name} · ${status}`}
+        disabled={!unlocked}
+        onFocus={() => preview(level)}
+        onMouseEnter={() => preview(level)}
+        onClick={() => onStartBattle(level)}>
+        {level.isBoss && <span aria-hidden="true">★ </span>}{level.id}
+      </button>
+    );
+  }
+
   return (
     <div className={styles.atlas}>
-      <div className={styles.fieldNotes}>
-        <p className={styles.stamp}>Diário de expedição</p>
-        <p className={styles.progress}><strong>{done}/{LEVELS.length}</strong> fases concluídas <i aria-hidden="true">·</i> <span aria-hidden="true">★</span> <strong>{stars}</strong> estrelas</p>
-      </div>
-      <div className={styles.regions} role="group" aria-label="Explorar regiões do mapa">
-        {REGION_ORDER.map((id) => (
-          <button key={id} type="button" className={styles.region}
-            aria-controls="astra-map-trail" aria-pressed={id === regionId}
-            onClick={() => explore(id)}>
-            <span className={styles.regionGlyph} aria-hidden="true" style={{ backgroundColor: REGION_ART[id].color }}>{REGION_ART[id].glyph}</span>
-            <span>{REGION_ART[id].name}</span>
-          </button>
-        ))}
-      </div>
-      <p id="map-hint" className={styles.hint}>Toque em uma região para explorar. Escolha uma fase disponível para entrar na batalha.</p>
-      <div ref={trail} id="astra-map-trail" className={styles.scroll} role="region" aria-label="Trilha de fases" aria-describedby="map-hint" tabIndex={0}>
+      <div id="astra-map-trail" className={styles.frame} role="region" aria-label="Trilha de fases">
         <div className={styles.worldMap} data-reduce-motion={reduceMotion}>
           <img src="/images/maps/mapa.png" alt="Mapa ilustrado de Astra" className={styles.mapImage} draggable={false} />
           {[1, 2, 3].map((number) => (
             <img key={number} src={`/images/maps/compact/nuvem-${number}.webp`} alt="" draggable={false}
               className={styles.cloud} data-layer={number} />
           ))}
+          {LEVELS.map((level) => stageButton(level, true))}
           {LEVELS.map((level) => {
-            const position = PATH[level.id - 1];
-            if (!position) return null;
-            const [x, y] = position;
-            const unlocked = isUnlocked(level);
-            const completed = completedLevels[level.arenaId];
-            const status = completed ? `${completed.stars} estrelas` : unlocked ? 'disponível' : 'bloqueada';
-            return (
-              <button
-                type="button"
-                key={level.arenaId}
-                className={styles.marker}
-                style={{ left: `${x}%`, top: `${y}%` }}
-                data-boss={level.isBoss}
-                data-region={level.regionId}
-                data-highlight={level.regionId === regionId}
-                data-completed={!!completed}
-                aria-label={`Nível ${level.id}: ${level.name} (${status})`}
-                title={`${level.name} · ${status}`}
-                disabled={!unlocked}
-                onFocus={() => preview(level)}
-                onMouseEnter={() => preview(level)}
-                onClick={() => onStartBattle(level)}
-              >
-                {level.isBoss && <span aria-hidden="true">★ </span>}{level.id}
-              </button>
-            );
+            const [x, y] = PATH[level.id - 1];
+            return <span aria-hidden="true" key={level.arenaId} className={styles.point}
+              style={{ left: `${x}%`, top: `${y}%` }}
+              data-boss={level.isBoss} data-highlight={level.regionId === regionId}
+              data-unlocked={isUnlocked(level)} data-completed={!!completedLevels[level.arenaId]} />;
           })}
         </div>
       </div>
-      <div className={styles.fieldCard}>
-        <span className={styles.fieldGlyph} style={{ backgroundColor: region.color }} aria-hidden="true">{region.glyph}</span>
-        <div className={styles.fieldBody}>
-          <p className={styles.fieldRegion}>{region.name} <span>· {regionalLevels.filter(isUnlocked).length} de {regionalLevels.length} disponíveis</span></p>
-          <p className={styles.fieldStage}><strong>{featured.name}</strong> <span>· {DIFFICULTY[featured.difficulty]} · {completedLevels[featured.arenaId] ? 'Concluída' : isUnlocked(featured) ? 'Pronta para jogar' : 'Bloqueada'}</span></p>
+      <aside className={styles.notes} aria-label="Diário de expedição">
+        <div className={styles.fieldNotes}>
+          <p className={styles.stamp}>Diário de expedição</p>
+          <p className={styles.progress}><strong>{done}/{LEVELS.length}</strong> fases concluídas <i aria-hidden="true">·</i> <span aria-hidden="true">★</span> <strong>{stars}</strong> estrelas</p>
+        </div>
+        <div className={styles.regions} role="group" aria-label="Explorar regiões do mapa">
+          {REGION_ORDER.map((id) => (
+            <button key={id} type="button" className={styles.region}
+              aria-controls="astra-map-trail" aria-pressed={id === regionId}
+              onClick={() => explore(id)}>
+              <span className={styles.regionGlyph} aria-hidden="true" style={{ backgroundColor: REGION_ART[id].color }}>{REGION_ART[id].glyph}</span>
+              <span>{REGION_ART[id].name}</span>
+            </button>
+          ))}
+        </div>
+        <div className={styles.phaseList} role="group" aria-label={`Fases: ${region.name}`}>
+          {regionalLevels.map((level) => stageButton(level, false))}
+        </div>
+        <div className={styles.fieldCard}>
+          <span className={styles.fieldGlyph} style={{ backgroundColor: region.color }} aria-hidden="true">{region.glyph}</span>
+          <div className={styles.fieldBody}>
+            <p className={styles.fieldRegion}>{region.name} <span>· {regionalLevels.filter(isUnlocked).length} de {regionalLevels.length} disponíveis</span></p>
+            <p className={styles.fieldStage}><strong>{featured.name}</strong> <span>· {DIFFICULTY[featured.difficulty]} · {completedLevels[featured.arenaId] ? 'Concluída' : isUnlocked(featured) ? 'Pronta para jogar' : 'Bloqueada'}</span></p>
+          </div>
         </div>
         <p className={styles.legend}><span>◆ Disponível</span><span>★ Chefe</span><span>◌ Bloqueada</span></p>
-      </div>
+      </aside>
     </div>
   );
 }

@@ -16,22 +16,13 @@
 }
 .region:hover, .region[aria-pressed='true'] { background: #ffd783; }
 .region[aria-pressed='true'] { border-color: #a55a40; box-shadow: 0 3px #822d30; }
-.region:focus-visible, .scroll:focus-visible { outline: 3px solid #ffdf8d; outline-offset: 2px; }
+.region:focus-visible { outline: 3px solid #ffdf8d; outline-offset: 2px; }
 .regionGlyph, .fieldGlyph {
   display: grid; place-items: center; border: 1px solid #3d2739; border-radius: 6px;
   inline-size: 20px; block-size: 20px; color: #fff3d9; font-family: system-ui, sans-serif; font-size: .9rem; line-height: 1;
 }
 .hint { margin: 0 2px 6px; color: #ffe5b9; font-size: .76rem; }
-.scroll {
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  border: 3px solid #a85d49;
-  border-radius: 17px;
-  background: #2c213b;
-  box-shadow: 0 6px 0 #211726;
-  scrollbar-color: #dbab70 #4b314d;
-}
-.worldMap { position: relative; width: 100%; min-width: 820px; aspect-ratio: 1649 / 954; }
+.worldMap { position: relative; aspect-ratio: 1649 / 954; }
 .mapImage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .marker {
   position: absolute;
@@ -60,13 +51,6 @@
 .fieldRegion span, .fieldStage span { font-size: .7rem; font-weight: 650; letter-spacing: 0; text-transform: none; }
 .fieldStage { font-size: .88rem; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-weight: 800; font-size: .72rem; }
-@media (max-width: 560px) {
-  .regions { flex-wrap: nowrap; overflow-x: auto; padding: 3px 3px 6px; overscroll-behavior-inline: contain; scrollbar-width: thin; }
-  .region { flex: none; min-block-size: 37px; }
-  .legend { padding-left: 39px; }
-}
-@media (pointer: coarse) { .marker:not(:disabled) { min-inline-size: 37px; block-size: 37px; } }
-
 .cloud {
   position: absolute; z-index: 0; width: 15%; pointer-events: none;
   animation-name: cloudDrift; animation-timing-function: ease-in-out;
@@ -91,3 +75,73 @@
 .marker[data-region='sky_kingdom'] { --region-border: #7e5791; }
 .marker[data-region='dark_citadel'] { --region-border: #854c61; }
 .marker[data-boss='true'], .marker[data-completed='true'] { border-color: var(--region-border); }
+
+/* Both axes are fitted to the illustrated sheet instead of creating a scrollport. */
+.atlas {
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(198px, 26%, 295px);
+  gap: clamp(6px, 1.5vw, 16px); align-items: center; min-block-size: 0;
+}
+.frame {
+  container-type: size;
+  min-inline-size: 0; min-block-size: 0; align-self: stretch;
+  display: grid; place-items: center;
+}
+.worldMap {
+  width: min(100cqw, 172.85cqh);
+  border: 2px solid #a85d49; border-radius: 15px; overflow: hidden;
+  box-shadow: 0 5px #211726; background: #2c213b;
+}
+.mapImage { border-radius: inherit; }
+.notes { min-inline-size: 0; display: grid; align-content: center; gap: clamp(5px, 1.25vh, 11px); }
+.notes > * { margin: 0; }
+.fieldNotes { display: grid; gap: 0; }
+.regions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; padding: 0; }
+.region { inline-size: 100%; min-inline-size: 0; text-align: start; line-height: 1.11; padding-block: 3px; }
+.regionGlyph { flex: 0 0 20px; }
+.fieldCard { min-block-size: 0; }
+.legend { justify-content: center; padding: 0; }
+.phaseList, .point { display: none; }
+.phase {
+  min-inline-size: 0; min-block-size: 34px; padding: 0 2px;
+  border: 2px solid #673a42; border-radius: 7px; background: #ffd783; color: #3c2539;
+  font-weight: 950; line-height: 1; font-size: .79rem;
+}
+.phase[data-boss='true'] { border-color: #84567e; }
+.phase[data-completed='true'] { background: #f1ad69; }
+.phase:disabled { color: #503d50; background: #dcc7b1; border-style: dashed; }
+.phase:not(:disabled):hover { background: #fff0b9; }
+.phase:focus-visible { outline: 2px solid #fff0b9; outline-offset: 2px; }
+@media (max-width: 960px), (max-height: 660px), (pointer: coarse) {
+  .marker { display: none; }
+  .phaseList { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .point {
+    display: block; position: absolute; inline-size: clamp(5px, 1cqw, 10px); aspect-ratio: 1;
+    border-radius: 50%; border: 1px solid #513548; background: #dcc9b3; transform: translate(-50%, -50%);
+  }
+  .point[data-unlocked='true'] { background: #ffd677; z-index: 1; }
+  .point[data-completed='true'] { background: #ef9e56; }
+  .point[data-highlight='true'] { outline: 1px solid #fff4c3; outline-offset: 1px; }
+  .point[data-boss='true'] { border-radius: 2px; transform: translate(-50%, -50%) rotate(45deg); }
+}
+@media (orientation: portrait) {
+  .atlas { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .notes { width: min(100%, 610px); justify-self: center; }
+  .fieldNotes { display: flex; justify-content: space-between; }
+  .regions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .atlas { padding: 5px; grid-template-columns: minmax(0, 1fr) clamp(190px, 40%, 275px); }
+  .stamp, .progress { font-size: .67rem; }
+  .region { min-block-size: 29px; font-size: .64rem; gap: 4px; }
+  .regionGlyph { flex-basis: 16px; inline-size: 16px; block-size: 16px; font-size: .66rem; }
+  .phase { min-block-size: 30px; }
+  .fieldCard { padding: 3px 5px; }
+  .fieldGlyph { display: none; }
+  .fieldRegion, .fieldRegion span, .fieldStage span, .legend { font-size: .62rem; }
+  .fieldStage { font-size: .71rem; }
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  .notes { gap: 4px; }
+  .region { min-block-size: 26px; }
+  .phase { min-block-size: 28px; }
+}

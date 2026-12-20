@@ -23,7 +23,7 @@ import { arenaArtworkUrl } from '@/game/presentation/arenaArtwork';
 import { getRandomWeather } from '@/game/data/weather';
 import { audioManager, vibrationManager } from '@/utils/audio';
 import { useArenaMusic } from '@/hooks/useArenaMusic';
-import { toggleFullscreen, isFullscreen } from '@/utils/fullscreen';
+import { enterBattleFullscreen, exitFullscreen, isFullscreen, leaveBattleFullscreen } from '@/utils/fullscreen';
 import { incrementMissStreak, resetMissStreak, getMissStreak } from '@/game/data/tips';
 import styles from './page.module.css';
 
@@ -147,7 +147,6 @@ export default function GameClient() {
   const handledResults = useRef(new Set<string>());
   const [creditsEarned, setCreditsEarned] = useState(0);
   
-  const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<HTMLDivElement>(null);
   const leaving = useRef(false);
   const [showEnding, setShowEnding] = useState(false);
@@ -257,6 +256,7 @@ export default function GameClient() {
 
   const leaveBattle = useCallback((destination: '/map' | '/characters') => {
     leaving.current = true;
+    leaveBattleFullscreen();
     try { sessionStorage.removeItem('astra-current-battle'); } catch {}
     resetBattle();
     if (navigator.onLine) router.push(destination);
@@ -270,18 +270,20 @@ export default function GameClient() {
   }, [leaveBattle, resumeGame]);
 
   const handleToggleFullscreen = useCallback(async () => {
-    const container = containerRef.current;
-    await toggleFullscreen(container || undefined);
+    if (isFullscreen()) await exitFullscreen();
+    else await enterBattleFullscreen();
     setIsFS(isFullscreen());
   }, []);
 
   useEffect(() => {
     const onFSChange = () => setIsFS(isFullscreen());
+    onFSChange();
     document.addEventListener('fullscreenchange', onFSChange);
     document.addEventListener('webkitfullscreenchange', onFSChange);
     return () => {
       document.removeEventListener('fullscreenchange', onFSChange);
       document.removeEventListener('webkitfullscreenchange', onFSChange);
+      if (window.location.pathname !== '/game') leaveBattleFullscreen();
     };
   }, []);
 
@@ -336,7 +338,7 @@ export default function GameClient() {
   const boss = playedLevel?.bossConfig;
 
   useEffect(() => {
-    if (result && !showEnding) resultsHeading.current?.focus();
+    if (result && !showEnding) resultsHeading.current?.focus({ preventScroll: true });
   }, [result, showEnding]);
 
   if (engineError) {
@@ -350,7 +352,7 @@ export default function GameClient() {
               <button type="button" className="astra-button" onClick={() => window.location.reload()}>
                 Tentar novamente
               </button>
-              <button type="button" className="astra-button astra-button-light" onClick={() => router.push('/map')}>
+              <button type="button" className="astra-button astra-button-light" onClick={() => leaveBattle('/map')}>
                 Voltar ao mapa
               </button>
             </div>
@@ -392,7 +394,7 @@ export default function GameClient() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.gameContainer} ref={containerRef} role="application" aria-label="Area de jogo" data-battle-ready={arenaVisible} data-art-ready={artState === 'ready'} data-art-state={artState} data-engine-ready={battleReady}>
+      <div className={styles.gameContainer} role="application" aria-label="Area de jogo" data-battle-ready={arenaVisible} data-art-ready={artState === 'ready'} data-art-state={artState} data-engine-ready={battleReady}>
         {!arenaVisible && (
           <IllustratedLoading title="Preparando a arena" reduceMotion={settings.reduceMotion}
             progress={battleReady && arenaArtSettled ? 100 : Math.min(progress, 95)} />
@@ -404,6 +406,9 @@ export default function GameClient() {
               <circle cx="1620" cy="180" r="96" fill="#ffe3a0" />
               <rect y={Math.min(arena.groundY, 940)} width="1920" height="200" fill="#806052" />
             </svg>
+          )}
+          {artState === 'ready' && (
+            <div className={styles.arenaBleed} aria-hidden="true" style={{ backgroundImage: `url("${artUrl}")` }} />
           )}
           <img key={artUrl} className={styles.arenaArt} src={artUrl}
             style={{ opacity: artState === 'ready' ? 1 : 0 }} alt="" draggable={false}
@@ -440,7 +445,7 @@ export default function GameClient() {
             enemy={cpuCharacter ?? undefined} boss={boss} reduceMotion={settings.reduceMotion} />}
         </div>
 
-        {/* Native fullscreen only displays descendants of the arena container. */}
+        {/* Keep the controls inside the playable stage, above the canvas. */}
         <MobileControls
           disabled={battleResult !== 'playing'}
           setMobileInput={setMobileInput}
@@ -456,14 +461,6 @@ export default function GameClient() {
       />
       <PhotoMode />
 
-      <div className={styles.debugInfo} aria-hidden="true">
-        {process.env.NODE_ENV === 'development' && (
-          <details>
-            <summary>Debug</summary>
-            <pre>{JSON.stringify({ playerCharacter: playerCharacter?.id, cpuCharacter: cpuCharacter?.id, levelId, difficulty, turnsPlayed, battleResult }, null, 2)}</pre>
-          </details>
-        )}
-      </div>
     </div>
   );
 }

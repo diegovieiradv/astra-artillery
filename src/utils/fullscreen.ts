@@ -2,7 +2,8 @@ export function isFullscreen(): boolean {
   return !!(
     document.fullscreenElement ||
     (document as any).webkitFullscreenElement ||
-    (document as any).mozFullScreenElement
+    (document as any).mozFullScreenElement ||
+    (document as any).msFullscreenElement
   );
 }
 
@@ -17,6 +18,8 @@ export async function requestFullscreen(element: HTMLElement = document.document
       await el.mozRequestFullScreen();
     } else if (el.msRequestFullscreen) {
       await el.msRequestFullscreen();
+    } else {
+      return false;
     }
     return true;
   } catch {
@@ -47,4 +50,27 @@ export async function toggleFullscreen(element?: HTMLElement): Promise<boolean> 
     return exitFullscreen();
   }
   return requestFullscreen(element);
+}
+
+let battleRequest = 0;
+let battleOwnsFullscreen = false;
+
+export async function enterBattleFullscreen(): Promise<boolean> {
+  if (isFullscreen()) return true;
+  const request = ++battleRequest;
+  // The document survives the client-side transition from map to arena.
+  const opened = await requestFullscreen();
+  if (opened && request !== battleRequest) {
+    await exitFullscreen();
+    return false;
+  }
+  if (opened) battleOwnsFullscreen = true;
+  return opened;
+}
+
+export function leaveBattleFullscreen(): void {
+  battleRequest += 1;
+  if (!battleOwnsFullscreen) return;
+  battleOwnsFullscreen = false;
+  if (isFullscreen()) void exitFullscreen();
 }

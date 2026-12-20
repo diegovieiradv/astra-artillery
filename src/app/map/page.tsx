@@ -11,6 +11,7 @@ import { CampaignDialogue } from '@/components/game/CampaignDialogue';
 import { getCampaignIntro, isCampaignSceneSeen, markCampaignSceneSeen } from '@/game/presentation/campaignStory';
 import WorldMapClient from './WorldMapClient';
 import { audioManager } from '@/utils/audio';
+import { enterBattleFullscreen } from '@/utils/fullscreen';
 import styles from './page.module.css';
 
 const characters = getAllCharacters();
@@ -53,6 +54,9 @@ export default function MapPage() {
         playerId: player.id, cpuId: cpu.id, levelId: level.arenaId,
       }));
     } catch { /* Local storage may be unavailable in private contexts. */ }
+    // Ask during the phase/dialog button gesture. Offline full-page navigation
+    // may drop native fullscreen, but the arena still fills the viewport.
+    void enterBattleFullscreen();
     if (navigator.onLine) router.push('/game');
     else window.location.assign('/game');
   }

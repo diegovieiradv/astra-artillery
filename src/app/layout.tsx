@@ -68,7 +68,7 @@ export default function RootLayout({
     <html lang="pt-BR" className="antialiased">
       <head>
       </head>
-      <body className="min-h-screen flex flex-col">
+      <body className="min-h-[100dvh] flex flex-col">
         <LoadingProvider>
           <NavigationLoader />
           <ReduceMotionProvider>
