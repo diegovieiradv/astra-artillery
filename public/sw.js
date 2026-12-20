@@ -1,10 +1,12 @@
-const CACHE_NAME = 'astra-artillery-v5';
+const CACHE_NAME = 'astra-artillery-v6';
+const ARENA_ART_REVISION = '2';
 const HEROES = ['kai', 'luna', 'torn', 'zephyr', 'pyra', 'bolt', 'mira', 'rook', 'nova', 'drax'];
 const BOSSES = ['verdant_guardian', 'crystal_titan', 'frost_wyrm', 'magma_lord', 'storm_sovereign', 'void_archon'];
 const SOUNDS = ['bgm_menu', 'bgm_battle', 'sfx_shot', 'sfx_explosion', 'sfx_hit', 'sfx_wind', 'sfx_ui_click', 'sfx_power_charge', 'sfx_ability'];
 const ROUTES = ['/', '/characters', '/map', '/game'];
 
 const ASSETS = [
+  '/favicon.ico?astra=1',
   '/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable.png', '/apple-touch-icon.png',
   '/images/branding/astra-artillery-cover.png', '/images/maps/mapa.png',
   ...[1, 2, 3].map((id) => `/images/maps/compact/nuvem-${id}.webp`),
@@ -16,19 +18,21 @@ const ASSETS = [
   ]),
   ...BOSSES.map((id) => `/audio/voices/${id}.mp3`),
   ...SOUNDS.map((id) => `/audio/${id}.mp3`),
-  ...Array.from({ length: 24 }, (_, index) => `/maps/arena_${index + 1}_bg.svg`),
-  ...Array.from({ length: 6 }, (_, index) => `/maps/boss_${index + 1}_bg.svg`),
+  ...Array.from({ length: 24 }, (_, index) => `/maps/arena_${index + 1}_bg.svg?art=${ARENA_ART_REVISION}`),
+  ...Array.from({ length: 6 }, (_, index) => `/maps/boss_${index + 1}_bg.svg?art=${ARENA_ART_REVISION}`),
   ...['projectile', 'projectile_heavy', 'explosion', 'explosion_heavy', 'spark', 'smoke', 'leaf', 'star'].map((id) => `/effects/${id}.svg`),
   '/characters/spritesheets/torn.png', '/characters/spritesheets/torn.json',
   '/characters/spritesheets/zephyr.png', '/characters/spritesheets/zephyr.json',
 ];
 
 const isStaticGameAsset = (pathname) => /^\/(images|maps|characters|audio|effects|brand|ui)\//.test(pathname)
-  || pathname.startsWith('/_next/static/') || ASSETS.includes(pathname);
+  || pathname.startsWith('/_next/static/') || pathname === '/favicon.ico' || ASSETS.includes(pathname);
 
 async function store(cache, request) {
   const response = await fetch(request);
-  if (response.ok) await cache.put(request, response.clone());
+  if (response.ok) {
+    try { await cache.put(request, response.clone()); } catch { /* Storage limits must not hide a valid response. */ }
+  }
   return response;
 }
 

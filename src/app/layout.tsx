@@ -42,8 +42,8 @@ export const metadata: Metadata = {
     images: ['/images/branding/astra-artillery-cover.png'],
   },
   icons: {
-    icon: [{ url: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
-    shortcut: '/icon-192.png',
+    icon: [{ url: '/favicon.ico?astra=1', sizes: '16x16 32x32 48x48', type: 'image/x-icon' }],
+    shortcut: '/favicon.ico?astra=1',
     apple: '/apple-touch-icon.png',
   },
   manifest: '/manifest.json',

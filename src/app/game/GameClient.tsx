@@ -15,6 +15,7 @@ import { CHARACTERS } from '@/game/characters/registry';
 import { LEVELS } from '@/game/data/levels';
 import type { BattleEndEvent } from '@/types/battle';
 import { getArena } from '@/game/maps/arenas';
+import { arenaArtworkUrl } from '@/game/presentation/arenaArtwork';
 import { getRandomWeather } from '@/game/data/weather';
 import { audioManager, initAudioFromSettings, vibrationManager } from '@/utils/audio';
 import { toggleFullscreen, isFullscreen } from '@/utils/fullscreen';
@@ -35,8 +36,11 @@ export default function GameClient() {
   const playerDamageDealt = result?.playerDamageDealt ?? 0;
   const cpuDamageDealt = result?.cpuDamageDealt ?? 0;
   const [battleReady, setBattleReady] = useState(false);
-  const [arenaArtReady, setArenaArtReady] = useState(false);
-  const [arenaArtError, setArenaArtError] = useState(false);
+  const arena = getArena(levelId ?? 'arena_1');
+  const artUrl = arenaArtworkUrl(arena.id);
+  const [art, setArt] = useState<{ url: string; state: 'ready' | 'fallback' }>();
+  const artState = art?.url === artUrl ? art.state : 'loading';
+  const arenaArtSettled = artState !== 'loading';
   const [arenaVisible, setArenaVisible] = useState(false);
   const [engineError, setEngineError] = useState(false);
   const [currentWeather, setCurrentWeather] = useState<ReturnType<typeof getRandomWeather>>('clear');
@@ -177,10 +181,16 @@ export default function GameClient() {
   }, [playerCharacter, cpuCharacter, router, setBattleConfig]);
 
   useEffect(() => {
-    if (!battleReady || !arenaArtReady) return;
+    if (!battleReady || !arenaArtSettled) return;
     const timer = setTimeout(() => setArenaVisible(true), settings.reduceMotion ? 35 : 320);
     return () => clearTimeout(timer);
-  }, [battleReady, arenaArtReady, settings.reduceMotion]);
+  }, [battleReady, arenaArtSettled, settings.reduceMotion]);
+
+  useEffect(() => {
+    if (arenaArtSettled) return;
+    const timer = window.setTimeout(() => setArt({ url: artUrl, state: 'fallback' }), 6500);
+    return () => window.clearTimeout(timer);
+  }, [artUrl, arenaArtSettled]);
 
   useEffect(() => {
     if (!game?.sound) return;
@@ -190,14 +200,14 @@ export default function GameClient() {
 
   const boss = LEVELS.find((level) => level.arenaId === levelId)?.bossConfig;
 
-  if (engineError || arenaArtError) {
+  if (engineError) {
     return (
       <div className={styles.page}>
         <div className={styles.gameContainer}>
           <div className={styles.loaderContainer}>
             <div className={styles.engineCard} role="alert">
               <h1>A arena não abriu</h1>
-              <p>{arenaArtError ? 'Não foi possível carregar a arte desta fase.' : error?.message || 'Não foi possível iniciar o motor do jogo.'}</p>
+              <p>{error?.message || 'Não foi possível iniciar o motor do jogo.'}</p>
               <button type="button" className="astra-button" onClick={() => window.location.reload()}>
                 Tentar novamente
               </button>
@@ -277,14 +287,27 @@ export default function GameClient() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.gameContainer} ref={containerRef} role="application" aria-label="Area de jogo" data-battle-ready={arenaVisible} data-art-ready={arenaArtReady} data-engine-ready={battleReady}>
+      <div className={styles.gameContainer} ref={containerRef} role="application" aria-label="Area de jogo" data-battle-ready={arenaVisible} data-art-ready={artState === 'ready'} data-art-state={artState} data-engine-ready={battleReady}>
         {!arenaVisible && (
           <IllustratedLoading title="Preparando a arena" reduceMotion={settings.reduceMotion}
-            progress={battleReady && arenaArtReady ? 100 : Math.min(progress, 95)} />
+            progress={battleReady && arenaArtSettled ? 100 : Math.min(progress, 95)} />
         )}
         <div className={styles.canvasWrapper} style={{ visibility: arenaVisible ? 'visible' : 'hidden' }}>
-          <img className={styles.arenaArt} src={`/maps/${getArena(levelId ?? 'arena_1').id}_bg.svg`}
-            alt="" draggable={false} onLoad={() => setArenaArtReady(true)} onError={() => setArenaArtError(true)} />
+          {artState === 'fallback' && (
+            <svg className={styles.arenaArt} viewBox="0 0 1920 1080" aria-hidden="true">
+              <rect width="1920" height="1080" fill="#9acfe3" />
+              <circle cx="1620" cy="180" r="96" fill="#ffe3a0" />
+              <rect y={Math.min(arena.groundY, 940)} width="1920" height="200" fill="#806052" />
+              {arena.platforms.map(({ x, y, width, height }, index) => (
+                <rect key={index} x={x - width / 2} y={y - height / 2}
+                  width={width} height={height} rx="5" fill="#805a4b" />
+              ))}
+            </svg>
+          )}
+          <img key={artUrl} className={styles.arenaArt} src={artUrl}
+            style={{ opacity: artState === 'ready' ? 1 : 0 }} alt="" draggable={false}
+            onLoad={() => setArt({ url: artUrl, state: 'ready' })}
+            onError={() => setArt({ url: artUrl, state: 'fallback' })} />
           <div id="game-container" className={styles.canvas} ref={engineRef} />
         </div>
         

@@ -1,9 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 const expectReady = expect.configure({ timeout: 25000 });
 
-test('Abertura → trocar herói → mapa ilustrado → batalha Canvas', async ({ page }) => {
-  test.setTimeout(120000);
+async function configureCanvasBrowser(page: Page) {
   // Verify that a browser without WebGL still reaches the playable arena.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'getGamepads', { value: () => [] });
@@ -17,7 +16,11 @@ test('Abertura → trocar herói → mapa ilustrado → batalha Canvas', async (
       return Reflect.apply(getContext, this, [name, ...args]);
     } as typeof HTMLCanvasElement.prototype.getContext;
   });
+}
 
+test('Abertura → trocar herói → mapa ilustrado → batalha Canvas', async ({ page }) => {
+  test.setTimeout(120000);
+  await configureCanvasBrowser(page);
   await page.goto('/');
   await expectReady(page.getByRole('heading', { name: 'Astra Artillery' })).toBeAttached();
   await page.getByRole('link', { name: 'Jogar' }).click();
@@ -45,6 +48,7 @@ test('Abertura → trocar herói → mapa ilustrado → batalha Canvas', async (
   const canvas = page.locator('#game-container canvas');
   await expect(canvas).toBeVisible({ timeout: 30000 });
   await expectReady(page.getByRole('progressbar', { name: 'Preparando a arena' })).toHaveCount(0, { timeout: 30000 });
+  await expectReady(page.getByRole('application', { name: 'Area de jogo' })).toHaveAttribute('data-art-state', 'ready');
   await expectReady(page.getByRole('heading', { name: 'A arena não abriu' })).toHaveCount(0);
 });
 
@@ -82,4 +86,22 @@ test('Jogar fica entre o slogan e a faixa de heróis em todos os formatos', asyn
     expect((play.y - cover.y) / cover.height).toBeGreaterThan(0.70);
     expect((play.y + play.height - cover.y) / cover.height).toBeLessThan(0.88);
   }
+});
+
+
+test('Arte danificada não impede o início da batalha', async ({ page }) => {
+  test.setTimeout(120000);
+  await configureCanvasBrowser(page);
+  await page.route(/\/maps\/arena_1_bg\.svg\?art=2$/, route =>
+    route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg><bad xml></svg>' }));
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Jogar' }).click();
+  await page.getByRole('option', { name: 'Personagem Luna' }).click();
+  await page.getByRole('button', { name: 'Confirmar herói' }).click();
+  await page.getByRole('button', { name: /^Nível 1:/ }).click();
+  const battle = page.getByRole('application', { name: 'Area de jogo' });
+  await expectReady(battle).toHaveAttribute('data-art-state', 'fallback');
+  await expectReady(battle).toHaveAttribute('data-battle-ready', 'true');
+  await expectReady(page.locator('#game-container canvas')).toBeVisible();
+  await expectReady(page.getByRole('heading', { name: 'A arena não abriu' })).toHaveCount(0);
 });
