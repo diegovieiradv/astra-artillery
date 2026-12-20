@@ -436,13 +436,13 @@ export default function GameClient() {
             enemy={cpuCharacter ?? undefined} boss={boss} reduceMotion={settings.reduceMotion} />}
         </div>
 
+        {/* Native fullscreen only displays descendants of the arena container. */}
+        <MobileControls
+          disabled={battleResult !== 'playing'}
+          setMobileInput={setMobileInput}
+        />
         <PauseOverlay isPaused={isPaused} onResume={handleResume} onQuit={handleQuitPause} />
       </div>
-
-      <MobileControls 
-        disabled={battleResult !== 'playing'} 
-        setMobileInput={setMobileInput}
-      />
 
       <ContextualTipToast
         context={{
