@@ -91,18 +91,27 @@ export default function CharactersPage() {
             <h2 id="heroes-heading">Heróis de Astra</h2>
             <p>Toque em um card para ver o herói e seus atributos.</p>
             <div className={styles.cards} role="listbox" aria-label="Selecionar personagem" onKeyDown={navigateOptions}>
-              {characters.map(({ id, name }) => (
+              {characters.map(({ id, name, specialAbility }) => (
                 <button
                   type="button"
                   role="option"
                   aria-selected={selected.id === id}
                   aria-label={`Personagem ${name}`}
+                  aria-description={specialAbility.name}
+                  title={`${name} · ${specialAbility.name}`}
                   tabIndex={selected.id === id ? 0 : -1}
                   key={id}
                   className={styles.card}
                   onClick={() => setSelectedId(id)}
                 >
                   <img {...cardArt(id)} draggable={false} />
+                  {/* Kai's original art does not include the name and ability badge. */}
+                  {id === 'kai' && (
+                    <span className={styles.kaiCaption} aria-hidden="true">
+                      <strong>{name}</strong>
+                      <span>{specialAbility.name}</span>
+                    </span>
+                  )}
                   {selected.id === id && <span className={styles.tick} aria-hidden="true">✓</span>}
                 </button>
               ))}

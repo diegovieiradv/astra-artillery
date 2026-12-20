@@ -298,10 +298,6 @@ export default function GameClient() {
               <rect width="1920" height="1080" fill="#9acfe3" />
               <circle cx="1620" cy="180" r="96" fill="#ffe3a0" />
               <rect y={Math.min(arena.groundY, 940)} width="1920" height="200" fill="#806052" />
-              {arena.platforms.map(({ x, y, width, height }, index) => (
-                <rect key={index} x={x - width / 2} y={y - height / 2}
-                  width={width} height={height} rx="5" fill="#805a4b" />
-              ))}
             </svg>
           )}
           <img key={artUrl} className={styles.arenaArt} src={artUrl}

@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { LEVELS } from '@/game/data/levels';
+import { getArena } from '@/game/maps/arenas';
 import heroes from './intros.json';
 import bosses from './bossIntros.json';
 
@@ -12,6 +13,8 @@ describe('Arte e áudio da campanha', () => {
       const svg = new DOMParser().parseFromString(raw, 'image/svg+xml');
       expect(svg.querySelector('parsererror'), arenaId).toBeNull();
       expect(svg.documentElement.localName, arenaId).toBe('svg');
+      expect(svg.querySelector('[data-solid-ground]')?.getAttribute('y'), arenaId)
+        .toBe(String(Math.min(getArena(arenaId).groundY, 940)));
     }
   });
 

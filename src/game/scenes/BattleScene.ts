@@ -6,8 +6,9 @@ import {
   generateInitialWind,
   getProjectilePhysicsConfig
 } from '../physics/Ballistics';
+import { damagePlatform, PLATFORM_DURABILITY } from '../physics/ArenaTerrain';
 import { PHYSICS_CONFIG, COMBAT_CONFIG, TURN_CONFIG } from '../config/game';
-import { BattleEndEvent, ShotParams, TurnPhase, BattleConfig, DamageEvent, CharacterEntity, ProjectileTypeId, ProjectilePhysicsConfig } from '../../types/battle';
+import { BattleEndEvent, ShotParams, TrajectoryPoint, TurnPhase, BattleConfig, DamageEvent, CharacterEntity, ProjectileTypeId, ProjectilePhysicsConfig } from '../../types/battle';
 import { GAME_EVENTS } from '../config/phaser';
 import { getArena, ArenaDef } from '../maps/arenas';
 import { LEVELS } from '../data/levels';
@@ -40,12 +41,26 @@ interface BattleSceneData {
   difficulty: 'easy' | 'normal' | 'hard';
 }
 
+const PLATFORM_PALETTES: Record<string, readonly [number, number, number]> = {
+  green_valley: [0x553849, 0xa16d4c, 0xa8cd67],
+  crystal_desert: [0x634060, 0xc67d56, 0xffcd87],
+  frozen_peaks: [0x315879, 0x749dc8, 0xd4fff7],
+  ember_lands: [0x4a3148, 0x815067, 0xffa763],
+  sky_kingdom: [0x514369, 0x8870bb, 0xfbdc9c],
+  dark_citadel: [0x483248, 0x75536d, 0xe1a45d],
+};
+
 export class BattleScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   private cpu!: Phaser.GameObjects.Sprite;
   private projectile?: Phaser.GameObjects.Sprite;
   private ground!: Phaser.GameObjects.Rectangle;
   private platforms: Phaser.GameObjects.Rectangle[] = [];
+  private platformTiles = new Map<Phaser.GameObjects.Rectangle, {
+    texture: Phaser.GameObjects.Graphics;
+    durability: number;
+    palette: readonly [number, number, number];
+  }>();
   
   private playerEntity!: CharacterEntity;
   private cpuEntity!: CharacterEntity;
@@ -62,6 +77,8 @@ export class BattleScene extends Phaser.Scene {
   private playerProjectileType: ProjectileTypeId = 'normal';
   
   private trajectoryGraphics!: Phaser.GameObjects.Graphics;
+  private projectileTrail!: Phaser.GameObjects.Graphics;
+  private trailPoints: { x: number; y: number }[] = [];
   private explosionGraphics!: Phaser.GameObjects.Graphics;
   private damageNumbers: Phaser.GameObjects.Text[] = [];
   
@@ -170,12 +187,86 @@ export class BattleScene extends Phaser.Scene {
     this.physics.add.existing(this.ground, true);
     this.ground.setVisible(false);
     
+    const region = LEVELS.find(({ arenaId }) => arenaId === this.levelId)?.regionId ?? 'green_valley';
+    const palette = PLATFORM_PALETTES[region] ?? PLATFORM_PALETTES.green_valley;
+    this.platformTiles.clear();
     this.platforms = arena.platforms.map(p => {
       const platform = this.add.rectangle(p.x, p.y, p.width, p.height, 0x37474f).setOrigin(0.5);
       this.physics.add.existing(platform, true);
       platform.setVisible(false);
+      this.platformTiles.set(platform, {
+        texture: this.add.graphics().setDepth(-1),
+        durability: PLATFORM_DURABILITY,
+        palette,
+      });
+      this.drawPlatform(platform);
       return platform;
     });
+  }
+
+  private drawPlatform(platform: Phaser.GameObjects.Rectangle): void {
+    const tile = this.platformTiles.get(platform);
+    if (!tile) return;
+    const { texture: g, durability, palette: [outline, fill, rim] } = tile;
+    const { x, y, width, height } = platform;
+    const left = x - width / 2;
+    const top = y - height / 2;
+    g.clear();
+    if (!durability) return;
+    g.fillStyle(outline, .24).fillRoundedRect(left + 4, top + 8, width, height, 8);
+    g.fillStyle(fill, 1).fillRoundedRect(left, top, width, height, 8);
+    g.fillStyle(rim, 1).fillRoundedRect(left + 2, top + 2, width - 4, Math.min(10, height / 3), 4);
+    g.lineStyle(3, outline, 1).strokeRoundedRect(left, top, width, height, 8);
+    const planks = Math.max(1, Math.floor(width / 68));
+    g.lineStyle(2, outline, .37);
+    for (let i = 1; i < planks; i++) {
+      const seam = left + width * i / planks;
+      g.lineBetween(seam, top + 12, seam - 4, top + height - 3);
+    }
+    if (durability < PLATFORM_DURABILITY) {
+      g.lineStyle(5, outline, .96);
+      g.beginPath();
+      g.moveTo(x - 11, top + 1);
+      g.lineTo(x + 4, top + height * .32);
+      g.lineTo(x - 10, top + height * .55);
+      g.lineTo(x + 10, top + height - 1);
+      g.strokePath();
+    }
+  }
+
+  private damageTerrain(x: number, y: number): boolean {
+    let terrainHit = false;
+    for (const platform of this.platforms) {
+      if (!platform.active) continue;
+      const tile = this.platformTiles.get(platform);
+      if (!tile) continue;
+      const next = damagePlatform(tile.durability, platform, x, y);
+      if (tile.durability === next) continue;
+      terrainHit = true;
+      tile.durability = next;
+      this.drawPlatform(platform);
+      if (next > 0) continue;
+      // Disable both hit detection and Arcade Physics support; characters can fall through.
+      const body = platform.body as Phaser.Physics.Arcade.StaticBody | null;
+      if (body) body.enable = false;
+      platform.setActive(false);
+      const [outline, fill, rim] = tile.palette;
+      [outline, fill, rim, fill, rim, outline].forEach((color, index) => {
+        const piece = this.add.rectangle(platform.x + (index - 2.5) * 15, platform.y, 9, 7, color)
+          .setDepth(8);
+        this.tweens.add({
+          targets: piece,
+          x: piece.x + (index - 2.5) * 21,
+          y: piece.y + 65 + index * 7,
+          rotation: (index - 2.5) * .62,
+          alpha: 0,
+          duration: 350,
+          ease: 'Quad.in',
+          onComplete: () => piece.destroy(),
+        });
+      });
+    }
+    return terrainHit;
   }
 
 private createCharacters(): void {
@@ -354,7 +445,8 @@ private createCharacters(): void {
   }
 
   private createUI(): void {
-    this.trajectoryGraphics = this.add.graphics();
+    this.trajectoryGraphics = this.add.graphics().setDepth(2);
+    this.projectileTrail = this.add.graphics().setDepth(9);
     this.explosionGraphics = this.add.graphics();
     
     this.createHUD();
@@ -576,14 +668,20 @@ private createCharacters(): void {
     this.emitEvent(GAME_EVENTS.PLAYER_SHOT, { params, trajectory, projectileType });
   }
 
-  private launchProjectile(trajectory: any[], owner: 'player' | 'cpu', projectileTypeConfig?: any): void {
+  private launchProjectile(trajectory: TrajectoryPoint[], owner: 'player' | 'cpu', projectileTypeConfig?: ProjectileTypeConfig): void {
     this.currentPhase = 'projectile_flying';
     this.emitEvent(GAME_EVENTS.PHASE_CHANGE, { phase: 'projectile_flying' });
     
-    const spriteKey = projectileTypeConfig?.visual?.spriteKey || 'projectile';
+    const origin = trajectory[0];
+    if (!origin) { this.currentPhase = 'aiming'; return; }
+    const legacyKey = projectileTypeConfig?.visual?.spriteKey || 'projectile';
+    const spriteKey = legacyKey === 'projectile' && this.textures.exists('astra_orb') ? 'astra_orb' : legacyKey;
     const scale = projectileTypeConfig?.visual?.scale || 1.5;
     
-    this.projectile = this.add.sprite(trajectory[0].x, trajectory[0].y, spriteKey)
+    this.trailPoints = [];
+    this.projectileTrail.clear();
+    this.showLaunchFlash(origin.x, origin.y);
+    this.projectile = this.add.sprite(origin.x, origin.y, spriteKey)
       .setScale(scale)
       .setDepth(10);
     
@@ -607,39 +705,54 @@ private createCharacters(): void {
       this.projectile.x = point.x;
       this.projectile.y = point.y;
       this.projectile.rotation = Math.atan2(point.vy, point.vx);
+      this.drawProjectileTrail(point);
       proj.currentIndex++;
     } else {
       this.projectileImpact();
     }
   }
 
+  private shotHitsAt(point: TrajectoryPoint, target: CharacterEntity): boolean {
+    if (Phaser.Math.Distance.Between(point.x, point.y, target.x, target.y - 30) < 36 ||
+        point.y >= this.ground.y || point.x < -20 || point.x > 1940) return true;
+    return this.platforms.some(platform => platform.active &&
+      Math.abs(point.x - platform.x) <= platform.width / 2 &&
+      Math.abs(point.y - platform.y) <= platform.height / 2);
+  }
+
   private checkProjectileCollisions(): void {
     if (!this.projectile) return;
-    
-    const proj = this.projectile as any;
-    const trajectory = proj.trajectory;
-    const index = Math.max(0, proj.currentIndex - 1);
-    
-    if (index < trajectory.length) {
-      const point = trajectory[index];
-      
-      const target = proj.owner === 'player' ? this.cpuEntity : this.playerEntity;
-      const targetHit = Phaser.Math.Distance.Between(point.x, point.y, target.x, target.y - 30) < 36;
-      if (targetHit || point.y >= this.ground.y || point.x < -20 || point.x > 1940) {
-        this.projectileImpact();
-        return;
-      }
-      
-      for (const platform of this.platforms) {
-        if (point.x >= platform.x - platform.width / 2 && 
-            point.x <= platform.x + platform.width / 2 &&
-            point.y >= platform.y - platform.height / 2 &&
-            point.y <= platform.y + platform.height / 2) {
-          this.projectileImpact();
-          return;
-        }
-      }
-    }
+    const proj = this.projectile as Phaser.GameObjects.Sprite & {
+      owner: 'player' | 'cpu';
+      trajectory: TrajectoryPoint[];
+      currentIndex: number;
+    };
+    const point = proj.trajectory[Math.max(0, proj.currentIndex - 1)];
+    const target = proj.owner === 'player' ? this.cpuEntity : this.playerEntity;
+    if (point && this.shotHitsAt(point, target)) this.projectileImpact();
+  }
+
+  private showLaunchFlash(x: number, y: number): void {
+    const flash = this.add.graphics({ x, y }).setDepth(9);
+    flash.fillStyle(0xf7a66c, .76).fillCircle(0, 0, 29);
+    flash.fillStyle(0xffe2a1, 1);
+    flash.fillPoints([{ x: -36, y: 0 }, { x: -8, y: -6 }, { x: 0, y: -29 },
+      { x: 8, y: -6 }, { x: 36, y: 0 }, { x: 8, y: 6 }, { x: 0, y: 29 }, { x: -8, y: 6 }], true);
+    flash.fillStyle(0xfffbde, 1).fillCircle(0, 0, 11);
+    this.tweens.add({ targets: flash, alpha: 0, scale: 1.65, duration: 160,
+      onComplete: () => flash.destroy() });
+  }
+
+  private drawProjectileTrail(point: TrajectoryPoint): void {
+    this.trailPoints.push({ x: point.x, y: point.y });
+    if (this.trailPoints.length > 15) this.trailPoints.shift();
+    const g = this.projectileTrail;
+    g.clear();
+    this.trailPoints.forEach(({ x, y }, index) => {
+      const life = (index + 1) / this.trailPoints.length;
+      g.fillStyle(0xff8d62, life * .5).fillCircle(x, y, 2 + life * 8);
+      g.fillStyle(0xffe1a0, life * .81).fillCircle(x, y, 1 + life * 4);
+    });
   }
 
   private projectileImpact(): void {
@@ -664,9 +777,10 @@ private createCharacters(): void {
       targetChar.stats.defense
     );
     
-    const impactSize = this.impactEffects.getImpactSize(damage, COMBAT_CONFIG.baseDamage * 2);
+    const terrainHit = this.damageTerrain(impactX, impactY);
+    const impactSize = this.impactEffects.getImpactSize(terrainHit ? Math.max(damage, 18) : damage, COMBAT_CONFIG.baseDamage * 2);
     const isCritical = damage > COMBAT_CONFIG.baseDamage * 1.5;
-    const isMiss = damage === 0;
+    const isMiss = damage === 0 && !terrainHit;
     const damageType = this.impactEffects.getDamageType(isCritical, isMiss, false);
     
     this.impactEffects.createImpact(impactX, impactY, impactSize, damageType, damage > 0 ? damage : undefined);
@@ -688,7 +802,7 @@ private createCharacters(): void {
         damage,
         distance,
         isCritical,
-        isTerrainHit: false,
+        isTerrainHit: terrainHit,
         targetHp: target.hp,
         targetMaxHp: target.maxHp,
         attackerHp: attacker.hp,
@@ -698,13 +812,15 @@ private createCharacters(): void {
         isBoss: this.isBossBattle,
       };
       this.contextualFeedback.checkAndTrigger(feedbackData);
-    } else {
+    } else if (!terrainHit) {
       this.impactEffects.createMissEffect(impactX, impactY);
       this.screenFlash.flashMiss();
     }
     
     this.projectile.destroy();
     this.projectile = undefined;
+    this.projectileTrail.clear();
+    this.trailPoints = [];
     this.currentPhase = 'resolving';
     this.emitEvent(GAME_EVENTS.PROJECTILE_IMPACT, { x: impactX, y: impactY, damage, target: target.id });
     if (target.hp === 0) this.emitEvent(GAME_EVENTS.CHARACTER_KO, { characterId: target.id });
@@ -782,23 +898,38 @@ private createCharacters(): void {
     
     const params: ShotParams = {
       angle: this.playerAngle,
-      power: this.isCharging ? this.playerPower : 50,
+      power: this.playerPower,
       wind: this.currentWind,
       gravity: PHYSICS_CONFIG.gravity,
       startX: this.playerEntity.x,
       startY: this.playerEntity.y - 60,
     };
     
-    const trajectory = calculateTrajectory(params);
-    
-    this.trajectoryGraphics.lineStyle(2, 0x4ade80, 0.6);
-    this.trajectoryGraphics.beginPath();
-    this.trajectoryGraphics.moveTo(trajectory[0].x, trajectory[0].y);
-    
-    for (let i = 1; i < trajectory.length; i += 3) {
-      this.trajectoryGraphics.lineTo(trajectory[i].x, trajectory[i].y);
+    const projectileType = this.playerEntity.projectileType || 'normal';
+    const trajectory = calculateTrajectory(params, this.config, getProjectilePhysicsConfig(projectileType));
+    const g = this.trajectoryGraphics;
+    let last = trajectory[0];
+    let spacing = 0;
+    let dots = 0;
+    for (let i = 1; i < trajectory.length && dots < 30; i++) {
+      const current = trajectory[i];
+      spacing += Phaser.Math.Distance.Between(last.x, last.y, current.x, current.y);
+      last = current;
+      if (this.shotHitsAt(current, this.cpuEntity)) {
+        if (current.x >= 0 && current.x <= 1920 && current.y >= 0) {
+          g.lineStyle(5, 0x44223e, .88).strokeCircle(current.x, current.y, 14);
+          g.lineStyle(2, 0xffe8ae, 1).strokeCircle(current.x, current.y, 14);
+        }
+        break;
+      }
+      if (current.y < 0 || spacing < (dots ? 32 : 45)) continue;
+      spacing = 0;
+      const radius = Math.max(4.9, 8.4 - dots * .12);
+      g.fillStyle(0x452842, .96).fillCircle(current.x, current.y, radius + 2.3);
+      g.fillStyle(this.isCharging ? 0xffae59 : 0xffdf86, 1).fillCircle(current.x, current.y, radius);
+      g.fillStyle(0xfff8db, 1).fillCircle(current.x - 1.6, current.y - 1.7, radius * .39);
+      dots++;
     }
-    this.trajectoryGraphics.strokePath();
   }
 
   private updateHUD(): void {

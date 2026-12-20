@@ -1,5 +1,5 @@
-const CACHE_NAME = 'astra-artillery-v6';
-const ARENA_ART_REVISION = '2';
+const CACHE_NAME = 'astra-artillery-v8';
+const ARENA_ART_REVISION = '3';
 const HEROES = ['kai', 'luna', 'torn', 'zephyr', 'pyra', 'bolt', 'mira', 'rook', 'nova', 'drax'];
 const BOSSES = ['verdant_guardian', 'crystal_titan', 'frost_wyrm', 'magma_lord', 'storm_sovereign', 'void_archon'];
 const SOUNDS = ['bgm_menu', 'bgm_battle', 'sfx_shot', 'sfx_explosion', 'sfx_hit', 'sfx_wind', 'sfx_ui_click', 'sfx_power_charge', 'sfx_ability'];
@@ -20,7 +20,7 @@ const ASSETS = [
   ...SOUNDS.map((id) => `/audio/${id}.mp3`),
   ...Array.from({ length: 24 }, (_, index) => `/maps/arena_${index + 1}_bg.svg?art=${ARENA_ART_REVISION}`),
   ...Array.from({ length: 6 }, (_, index) => `/maps/boss_${index + 1}_bg.svg?art=${ARENA_ART_REVISION}`),
-  ...['projectile', 'projectile_heavy', 'explosion', 'explosion_heavy', 'spark', 'smoke', 'leaf', 'star'].map((id) => `/effects/${id}.svg`),
+  ...['projectile', 'astra_orb', 'projectile_heavy', 'explosion', 'explosion_heavy', 'spark', 'smoke', 'leaf', 'star'].map((id) => `/effects/${id}.svg`),
   '/characters/spritesheets/torn.png', '/characters/spritesheets/torn.json',
   '/characters/spritesheets/zephyr.png', '/characters/spritesheets/zephyr.json',
 ];

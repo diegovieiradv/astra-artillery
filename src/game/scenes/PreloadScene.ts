@@ -112,6 +112,7 @@ export class PreloadScene extends Phaser.Scene {
 
     // Effects (only load files that exist in public/effects/)
     this.load.image('projectile', 'effects/projectile.svg');
+    this.load.image('astra_orb', 'effects/astra_orb.svg');
     this.load.image('projectile_heavy', 'effects/projectile_heavy.svg');
     this.load.image('explosion', 'effects/explosion.svg');
     this.load.image('explosion_heavy', 'effects/explosion_heavy.svg');

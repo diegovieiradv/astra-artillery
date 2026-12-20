@@ -27,6 +27,9 @@ test('Abertura → trocar herói → mapa ilustrado → batalha Canvas', async (
   await expectReady(page.getByRole('listbox')).toBeVisible();
   await expectReady(page.getByRole('option')).toHaveCount(10);
   await expectReady(page.getByRole('img', { name: 'Ilustração de Kai' })).toBeVisible();
+  const kaiCard = page.getByRole('option', { name: 'Personagem Kai' });
+  await expectReady(kaiCard.getByText('Kai', { exact: true })).toBeVisible();
+  await expectReady(kaiCard.getByText('Tiro Focado', { exact: true })).toBeVisible();
 
   await page.getByRole('option', { name: 'Personagem Luna' }).click();
   await expectReady(page.getByRole('heading', { name: 'Luna', exact: true })).toBeVisible();
@@ -92,7 +95,7 @@ test('Jogar fica entre o slogan e a faixa de heróis em todos os formatos', asyn
 test('Arte danificada não impede o início da batalha', async ({ page }) => {
   test.setTimeout(120000);
   await configureCanvasBrowser(page);
-  await page.route(/\/maps\/arena_1_bg\.svg\?art=2$/, route =>
+  await page.route(/\/maps\/arena_1_bg\.svg\?art=3$/, route =>
     route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg><bad xml></svg>' }));
   await page.goto('/');
   await page.getByRole('link', { name: 'Jogar' }).click();

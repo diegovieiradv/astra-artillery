@@ -1,4 +1,27 @@
-.hint { margin-bottom: 7px; color: #ffe5b9; font-size: .85rem; }
+.atlas {
+  padding: clamp(7px, 1.3vw, 14px); border: 2px solid #ab7151; border-radius: 21px;
+  background: linear-gradient(145deg, #704b64, #422c48 55%);
+  box-shadow: 0 7px 0 #271b2e, inset 0 0 0 3px #411f3b80;
+}
+.fieldNotes { display: flex; align-items: baseline; justify-content: space-between; gap: 7px 15px; flex-wrap: wrap; margin: 0 2px 8px; }
+.stamp { color: #ffdb91; font-size: .76rem; font-weight: 950; letter-spacing: .09em; text-transform: uppercase; }
+.progress { color: #fff0cb; font-size: .8rem; }
+.progress i { padding: 0 2px; color: #e4b87d; }
+.progress > span { color: #ffcc6c; }
+.regions { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 10px; }
+.region {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px 3px 4px;
+  border: 2px solid #311d36; border-radius: 9px; background: #f4d6a7; color: #412a3b;
+  min-block-size: 33px; font-size: .73rem; font-weight: 850; box-shadow: 0 3px #302239;
+}
+.region:hover, .region[aria-pressed='true'] { background: #ffd783; }
+.region[aria-pressed='true'] { border-color: #a55a40; box-shadow: 0 3px #822d30; }
+.region:focus-visible, .scroll:focus-visible { outline: 3px solid #ffdf8d; outline-offset: 2px; }
+.regionGlyph, .fieldGlyph {
+  display: grid; place-items: center; border: 1px solid #3d2739; border-radius: 6px;
+  inline-size: 20px; block-size: 20px; color: #fff3d9; font-family: system-ui, sans-serif; font-size: .9rem; line-height: 1;
+}
+.hint { margin: 0 2px 6px; color: #ffe5b9; font-size: .76rem; }
 .scroll {
   overflow-x: auto;
   overscroll-behavior-inline: contain;
@@ -23,7 +46,25 @@
 .marker:disabled { background: #e6d1bb; color: #4b394f; box-shadow: none; cursor: not-allowed; opacity: .86; }
 .marker[data-boss='true'] { border-radius: 8px; }
 .marker[data-completed='true'] { background: #f1ad69; }
-.legend { display: flex; flex-wrap: wrap; gap: 5px 18px; margin-top: 12px; font-weight: 800; font-size: .78rem; }
+.marker[data-highlight='true']:disabled { border: 2px dashed #53384f; opacity: 1; }
+.marker[data-highlight='true']:not(:disabled) { outline: 2px solid #fff1b6; outline-offset: 2px; }
+.marker:focus-visible, .marker[data-highlight='true']:focus-visible { outline: 3px dashed #ffeb8a; outline-offset: 3px; }
+.fieldCard {
+  margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px;
+  padding: 6px 9px; min-block-size: 62px; border: 2px solid #5d3645; border-radius: 11px;
+  color: #3d2636; background: linear-gradient(115deg, #fff0c7, #edc79b); box-shadow: 0 3px #36223e;
+}
+.fieldGlyph { inline-size: 30px; block-size: 30px; font-size: 1.22rem; }
+.fieldBody { flex: 1 0 min(200px, 65%); }
+.fieldRegion { font-weight: 950; font-size: .74rem; letter-spacing: .04em; text-transform: uppercase; }
+.fieldRegion span, .fieldStage span { font-size: .7rem; font-weight: 650; letter-spacing: 0; text-transform: none; }
+.fieldStage { font-size: .88rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-weight: 800; font-size: .72rem; }
+@media (max-width: 560px) {
+  .regions { flex-wrap: nowrap; overflow-x: auto; padding: 3px 3px 6px; overscroll-behavior-inline: contain; scrollbar-width: thin; }
+  .region { flex: none; min-block-size: 37px; }
+  .legend { padding-left: 39px; }
+}
 @media (pointer: coarse) { .marker:not(:disabled) { min-inline-size: 37px; block-size: 37px; } }
 
 .cloud {
