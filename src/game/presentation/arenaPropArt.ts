@@ -1,8 +1,47 @@
 import type * as Phaser from 'phaser';
+import { LEVELS } from '../data/levels';
 
 type PropKind = 'crate' | 'rubble' | 'crystal';
 type PropBounds = { x: number; y: number; width: number; height: number };
 type Point = readonly [number, number];
+
+// Silhouettes are normalized inside the same physical envelope. Each region has
+// its own lightweight, heavy and pulse obstacle, not a texture recolor.
+const THEMES = {
+  crystal_desert: { forms: ['urn', 'dune', 'obelisk'], colors: [0xc48856, 0xc5a568, 0x8edbd7] },
+  frozen_peaks: { forms: ['chest', 'ice', 'spire'], colors: [0x80a8b9, 0xa0deee, 0x9ebaee] },
+  ember_lands: { forms: ['drum', 'basalt', 'vent'], colors: [0xb06349, 0x95645b, 0xfb965d] },
+  sky_kingdom: { forms: ['basket', 'pillar', 'orb'], colors: [0xcfaa7c, 0xc6abd8, 0xc8b6fc] },
+  dark_citadel: { forms: ['coffer', 'ruin', 'idol'], colors: [0x857184, 0x766b8b, 0xbc8df4] },
+} as const;
+type Theme = keyof typeof THEMES;
+type PropForm = (typeof THEMES)[Theme]['forms'][number];
+const SILHOUETTES: Record<PropForm, readonly Point[]> = {
+  urn: [[.25,.10],[.74,.10],[.69,.25],[.90,.52],[.84,.83],[.68,.96],[.33,.96],[.16,.82],[.11,.53],[.30,.26]],
+  chest: [[.05,.37],[.19,.11],[.78,.11],[.95,.37],[.92,.93],[.07,.93]],
+  drum: [[.17,.10],[.83,.10],[.94,.26],[.89,.75],[.79,.95],[.21,.95],[.11,.75],[.06,.26]],
+  basket: [[.08,.27],[.29,.27],[.33,.08],[.68,.08],[.73,.27],[.92,.27],[.81,.94],[.18,.94]],
+  coffer: [[.06,.31],[.18,.31],[.31,.10],[.69,.10],[.82,.31],[.94,.31],[.94,.94],[.06,.94]],
+  dune: [[.04,.92],[.03,.63],[.25,.49],[.42,.49],[.51,.26],[.78,.21],[.93,.42],[.97,.91]],
+  ice: [[.04,.93],[.07,.61],[.27,.38],[.49,.47],[.64,.10],[.87,.21],[.96,.49],[.89,.93]],
+  basalt: [[.03,.94],[.11,.54],[.26,.55],[.29,.18],[.54,.11],[.61,.28],[.79,.24],[.82,.54],[.96,.59],[.96,.93]],
+  pillar: [[.07,.94],[.03,.79],[.19,.62],[.34,.57],[.46,.32],[.69,.11],[.88,.19],[.95,.33],[.72,.73],[.93,.80],[.95,.95]],
+  ruin: [[.04,.94],[.06,.47],[.19,.48],[.21,.33],[.35,.35],[.39,.15],[.64,.18],[.64,.37],[.85,.34],[.95,.94]],
+  obelisk: [[.09,.95],[.16,.79],[.35,.73],[.28,.31],[.47,.07],[.70,.25],[.63,.72],[.87,.80],[.94,.95]],
+  spire: [[.06,.94],[.19,.59],[.36,.68],[.44,.29],[.64,.05],[.78,.48],[.93,.61],[.95,.95]],
+  vent: [[.04,.93],[.22,.66],[.33,.62],[.32,.42],[.49,.13],[.57,.38],[.70,.23],[.75,.60],[.93,.70],[.95,.93]],
+  orb: [[.08,.93],[.15,.77],[.43,.71],[.14,.58],[.06,.38],[.28,.16],[.55,.10],[.83,.25],[.95,.44],[.78,.60],[.57,.71],[.88,.77],[.94,.93]],
+  idol: [[.09,.95],[.14,.83],[.34,.76],[.23,.61],[.25,.22],[.36,.10],[.67,.10],[.79,.24],[.77,.62],[.65,.76],[.87,.85],[.94,.95]],
+};
+
+const regions = new Map(LEVELS.map(level => [level.arenaId, level.regionId]));
+export function arenaPropIllustration(arenaId: string, kind: PropKind) {
+  const region = regions.get(arenaId) as Theme | undefined;
+  if (!region || !Object.hasOwn(THEMES, region)) return undefined;
+  const theme = THEMES[region];
+  const i = kind === 'crate' ? 0 : kind === 'rubble' ? 1 : 2;
+  return { form: theme.forms[i], points: SILHOUETTES[theme.forms[i]], color: theme.colors[i] };
+}
 
 /** Paints into a caller-owned layer without clearing its other props. Coordinates use a center AABB. */
 export function drawArenaProp(
@@ -11,6 +50,7 @@ export function drawArenaProp(
   bounds: PropBounds,
   durability: number,
   maxDurability: number,
+  arenaId = 'arena_1',
 ): void {
   const { x, y, width: w, height: h } = bounds;
   if (w <= 0 || h <= 0 || durability <= 0) return;
@@ -46,7 +86,26 @@ export function drawArenaProp(
     graphics.fillStyle(color, alpha).fillCircle(xx(u), yy(v), thickness * r);
   }
 
-  if (kind === 'crate') {
+  const illustration = arenaPropIllustration(arenaId, kind);
+  if (illustration) {
+    if (kind === 'crystal') dot(illustration.color,.50,.40,.41,.15);
+    poly(illustration.color, illustration.points);
+    if (kind === 'crate') {
+      line(0x513748,1.5,[[.20,.54],[.80,.54]]);
+      line(0xffdf9d, .75,[[.28,.36],[.64,.34],[.72,.40]]);
+      poly(0xe7c496, [[.44,.48],[.57,.48],[.57,.69],[.44,.69]]);
+      dot(ink,.51,.57,.025);
+    } else if (kind === 'rubble') {
+      poly(0xffd9b6,[[.19,.67],[.35,.51],[.52,.50],[.60,.31],[.76,.37],[.64,.60],[.41,.64],[.29,.78]],null);
+      line(ink,.70,[[.22,.77],[.42,.64],[.48,.73],[.70,.60],[.81,.74]]);
+      dot(ink,.67,.80,.023);
+    } else {
+      poly(0xffedcd,[[.51,.25],[.67,.43],[.53,.62],[.39,.46]]);
+      line(0xffffff,.80,[[.51,.33],[.46,.43],[.53,.53]]);
+      line(ink,.95,[[.28,.84],[.48,.79],[.72,.85]]);
+      dot(0xffedcd,.80,.19,.02);
+    }
+  } else if (kind === 'crate') {
     poly(0x966048, [[.05,.13],[.90,.10],[.95,.18],[.95,.92],[.89,.96],[.09,.96],[.05,.88]]);
     poly(0xb67c52, [[.13,.22],[.86,.19],[.87,.86],[.13,.88]]);
     line(0x825044, .65, [[.14,.43],[.86,.41]]);

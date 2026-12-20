@@ -110,7 +110,7 @@ export default function MissionsPage() {
       </header>
 
       <main className={styles.main}>
-        <p className={styles.notice}>Consulte os objetivos e as recompensas. Nesta versão, as batalhas ainda não atualizam o progresso automaticamente.</p>
+        <p className={styles.notice}>Consulte os objetivos e acompanhe o progresso das missões. Quando concluir uma missão, abra o cartão para resgatar a recompensa.</p>
         <nav className={styles.tabs} role="tablist">
           {categories.map((cat) => {
             const info = cat === 'all'

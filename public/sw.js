@@ -1,8 +1,10 @@
-const CACHE_NAME = 'astra-artillery-v21';
+const CACHE_NAME = 'astra-artillery-v22';
 const ARENA_ART_REVISION = '5';
 const HEROES = ['kai', 'luna', 'torn', 'zephyr', 'pyra', 'bolt', 'mira', 'rook', 'nova', 'drax'];
 const BOSSES = ['verdant_guardian', 'crystal_titan', 'frost_wyrm', 'magma_lord', 'storm_sovereign', 'void_archon'];
 const BATTLE_BOSSES = BOSSES.map((id) => `boss_${id}`);
+const ENEMIES = ['sprout','prism','rime','ember','gale','shade'].flatMap((region) =>
+  [1,2,3,4].map((rank) => `enemy_${region}_${rank}`));
 const SOUNDS = ['bgm_menu', 'bgm_battle', 'sfx_shot', 'sfx_explosion', 'sfx_hit', 'sfx_wind', 'sfx_ui_click', 'sfx_power_charge', 'sfx_ability'];
 const ROUTES = ['/', '/characters', '/map', '/game'];
 
@@ -18,7 +20,7 @@ const ASSETS = [
     `/audio/voices/${id}.mp3?voice=3`, `/audio/voices/${id}-rival.mp3?voice=3`,
   ]),
   ...BOSSES.map((id) => `/audio/voices/${id}.mp3?voice=3`),
-  ...[...HEROES, ...BATTLE_BOSSES].map((id) => `/characters/battle/${id}.webp?v=2`),
+  ...[...HEROES, ...BATTLE_BOSSES, ...ENEMIES].map((id) => `/characters/battle/${id}.webp?v=2`),
   ...SOUNDS.map((id) => `/audio/${id}.mp3`),
   '/audio/music/menu.mp3',
   ...Array.from({ length: 24 }, (_, i) => `/audio/music/arena_${i + 1}.mp3`),

@@ -1,10 +1,11 @@
+import { DEFAULT_PROFILE_EMBLEM, isProfileEmblem, type ProfileEmblemId } from './emblems';
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import {
   TURN_MS, duelWinner, getWind, isHero, other, resolveShot, validAim,
   type Duel, type OnlineView, type Profile, type Side,
 } from './duel';
 
-type PrivateProfile = { code: string; name: string; seen: number; session: string };
+type PrivateProfile = { code: string; name: string; seen: number; session: string; emblem?: ProfileEmblemId };
 type PrivateInvite = { id: string; from: string; to: string; until: number };
 type PrivateDuel = Omit<Duel, 'players'> & { members: [string, string]; created: number };
 export type State = {
@@ -22,8 +23,8 @@ const DAY = 24 * 60 * MINUTE;
 const INVITE_LIFE = 3 * MINUTE;
 const LOBBY_LIFE = 15 * MINUTE;
 const PRESENCE = 25_000;
-const profilePublic = ({ code, name, seen }: PrivateProfile, now: number): Profile =>
-  ({ code, name, online: now - seen < PRESENCE });
+const profilePublic = ({ code, name, seen, emblem }: PrivateProfile, now: number): Profile =>
+  ({ code, name, online: now - seen < PRESENCE, emblem: isProfileEmblem(emblem) ? emblem : DEFAULT_PROFILE_EMBLEM });
 export class OnlineError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
@@ -42,14 +43,17 @@ export function applyAction(state: State, body: Record<string, unknown>, cookie:
     if (typeof body.name !== 'string') reject('Informe seu nome de jogador.');
     const name = (body.name as string).trim().normalize('NFC');
     if (!/^[\p{L}\p{N} _.\-]{2,22}$/u.test(name)) reject('Use de 2 a 22 letras, números ou espaços.');
+    const emblem = body.emblem;
+    if (emblem !== undefined && !isProfileEmblem(emblem)) reject('Escolha um emblema válido.');
     if (me) {
       me.name = name;
+      if (isProfileEmblem(emblem)) me.emblem = emblem;
     } else {
       if (Object.keys(state.profiles).length >= 5000) reject('O cadastro está temporariamente cheio.', 503);
       session = randomBytes(32).toString('hex');
       let code: string;
       do { code = randomInt(1_000_000).toString().padStart(6, '0'); } while (state.profiles[code]);
-      me = { name, code, seen: now, session: sessionHash(session) };
+      me = { name, code, seen: now, session: sessionHash(session), emblem: isProfileEmblem(emblem) ? emblem : DEFAULT_PROFILE_EMBLEM };
       state.profiles[code] = me;
     }
     changed = true;

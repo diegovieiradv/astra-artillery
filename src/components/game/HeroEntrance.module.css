@@ -37,7 +37,8 @@
 
 .entrance[data-side='enemy'], .entrance[data-side='boss'] { justify-self: end; margin-inline-start: 0; margin-inline-end: clamp(0px, 2.1vw, 24px); }
 .entrance[data-side='boss'] { border-width: 3px; }
-.portrait b { display: grid; height: 100%; place-items: center; font-size: 2rem; color: #3c2432; }
+.portrait .opponentArt { height: 100%; object-fit: contain; }
+.entrance[data-side="boss"] .portrait { background: radial-gradient(circle, #fff0b8, var(--hero-accent) 65%); box-shadow: 0 0 0 2px #d99963; }
 .entrance[data-effect='vine'] { animation-name: vine; }
 .entrance[data-effect='prism'] { animation-name: prism; }
 .entrance[data-effect='ice'] { animation-name: ice; }

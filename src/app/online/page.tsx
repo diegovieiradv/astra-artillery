@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { onlineRequest } from '@/components/game/OnlineProfile';
+import { ProfileEmblem } from '@/components/game/ProfileEmblem';
+import { DEFAULT_PROFILE_EMBLEM, PROFILE_EMBLEMS, type ProfileEmblemId } from '@/game/online/emblems';
 import { BATTLE_HERO_IDS, battleArtPath } from '@/game/characters/battleArt';
 import { getCharacter } from '@/game/characters/registry';
 import { LEVELS } from '@/game/data/levels';
@@ -12,7 +14,7 @@ import styles from './page.module.css';
 
 function Player({ player }: { player: Profile }) {
   return <span className={styles.player}><span aria-hidden="true" className={player.online ? styles.live : styles.offline} />
-    <strong>{player.name}</strong> <span>#{player.code}</span> <small>{player.online ? 'Online' : 'Offline'}</small></span>;
+    <ProfileEmblem id={player.emblem} /> <strong>{player.name}</strong> <span>#{player.code}</span> <small>{player.online ? 'Online' : 'Offline'}</small></span>;
 }
 
 function Arena({ duel, reduceMotion }: { duel: Duel; reduceMotion: boolean }) {
@@ -41,6 +43,7 @@ export default function OnlinePage() {
   const [found, setFound] = useState<Profile | null | undefined>();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const [emblem, setEmblem] = useState<ProfileEmblemId>(DEFAULT_PROFILE_EMBLEM);
   const [editingName, setEditingName] = useState(false);
   const [error, setError] = useState('');
   const [connectionError, setConnectionError] = useState('');
@@ -140,7 +143,7 @@ export default function OnlinePage() {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (await act('save', { name })) setEditingName(false);
+    if (await act('save', { name, emblem })) setEditingName(false);
   }
 
   function pickMatch(id: string) {
@@ -154,16 +157,24 @@ export default function OnlinePage() {
     {connectionError && <p className={styles.error} role="alert">{connectionError}</p>}
     {!view && !connectionError && <p role="status">Conectando à arena…</p>}
     {view && (!me || editingName) && <form className={styles.panel} onSubmit={save}>
-      <h2>{me ? 'Editar nome' : 'Seu perfil de jogador'}</h2>
+      <h2>{me ? 'Editar perfil' : 'Seu perfil de jogador'}</h2>
       <label htmlFor="duel-name">Nome de jogador</label>
       <input id="duel-name" autoComplete="nickname" minLength={2} maxLength={22} required value={name} onChange={(e) => setName(e.target.value)} />
+      <fieldset className={styles.emblems}>
+        <legend>Emblema do perfil</legend>
+        {PROFILE_EMBLEMS.map((item) => <label key={item.id} title={item.name}>
+          <input type="radio" name="emblem" value={item.id} checked={emblem === item.id}
+            onChange={() => setEmblem(item.id)} />
+          <ProfileEmblem id={item.id} size={42} /><span>{item.name}</span>
+        </label>)}
+      </fieldset>
       <div className={styles.actions}><button disabled={busy} type="submit">Salvar perfil</button>
         {me && <button type="button" onClick={() => setEditingName(false)}>Cancelar</button>}</div>
       <p>Seu código permanece no mesmo navegador enquanto os dados do site forem mantidos.</p>
     </form>}
     {me && !editingName && <section className={styles.panel} aria-label="Seu perfil online">
       <Player player={me} />
-      <div className={styles.actions}><button type="button" onClick={() => { setName(me.name); setEditingName(true); }}>Editar nome</button>
+      <div className={styles.actions}><button type="button" onClick={() => { setName(me.name); setEmblem(me.emblem ?? DEFAULT_PROFILE_EMBLEM); setEditingName(true); }}>Editar perfil</button>
         <button type="button" onClick={() => { void navigator.clipboard?.writeText(me.code).then(() => setCopy('Código copiado.')).catch(() => setCopy('Selecione o código para copiá-lo.')); }}>Copiar código</button>
         <span role="status">{copy}</span></div>
     </section>}

@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
 import { getAllCharacters } from '@/game/characters/registry';
 import { getAllAchievements, getUnlockedAchievements, getTotalAchievementPoints } from '@/game/data/achievements';
-import { getPlayerLevelConfig, getXpProgress } from '@/game/data/playerLevels';
+import { getCampaignPlayerLevelBonus, getPlayerLevelConfig, getXpProgress } from '@/game/data/playerLevels';
 import { MAX_MASTERY_LEVEL, getMasteryLevelConfig, getMasteryXpProgress } from '@/game/data/characterMastery';
 import { getLevelsByRegion, REGIONS, REGION_ORDER } from '@/game/data/levels';
 import { getRankings, getMatchHistory, getMedals, type MatchHistoryEntry, type CombatMedal } from '@/game/data/ranking';
@@ -49,8 +49,11 @@ export default function ProfilePage() {
   const unlockedAchievementIds = getUnlockedAchievements(achievements);
   const totalAchievementPoints = getTotalAchievementPoints();
 
-  const playerLevelConfig = getPlayerLevelConfig(playerLevel);
   const xpProgress = getXpProgress(playerLevel, playerXp);
+  const levelBonus = getCampaignPlayerLevelBonus(playerLevel);
+  const nextBonus = getCampaignPlayerLevelBonus(playerLevel + 1);
+  const nextLevel = getPlayerLevelConfig(playerLevel + 1);
+  const formatDamage = (value: number) => value.toLocaleString('pt-BR');
 
   const totalStars = Object.values(completedLevels).reduce((sum, l) => sum + l.stars, 0);
   const maxStars = 30 * 3;
@@ -180,7 +183,7 @@ export default function ProfilePage() {
             transition={{ delay: 0.3 }}
           >
             <div className={styles.xpLabels}>
-              <span>XP: {playerXp.toLocaleString()} / {playerLevelConfig?.requiredXp?.toLocaleString() || 'MAX'}</span>
+              <span>XP: {playerXp.toLocaleString()} / {nextLevel?.requiredXp.toLocaleString() ?? 'MAX'}</span>
               <span>{Math.round(xpProgress.percent)}%</span>
             </div>
             <div className={styles.progressBarWrapper}>
@@ -196,8 +199,20 @@ export default function ProfilePage() {
               />
             </div>
             <p className={styles.nextReward}>
+              <strong>Bônus de nível na campanha:</strong>{' '}
+              +{levelBonus.hp} PV e +{formatDamage(levelBonus.damagePercent)}% de dano por disparo.
+            </p>
+            <p className={styles.nextReward}>
+              {nextBonus.hp > levelBonus.hp
+                ? `Nível ${playerLevel + 1}: +${nextBonus.hp} PV e +${formatDamage(nextBonus.damagePercent)}% de dano no total.`
+                : 'Bônus de combate no máximo. O XP continua valendo para as recompensas de nível.'}
+            </p>
+            <p className={styles.nextReward}>
+              Esses bônus somam com a Oficina e não valem nos outros modos.
+            </p>
+            <p className={styles.nextReward}>
               {playerLevel < 30 
-                ? `Próxima recompensa no nível ${playerLevel + 1}: ${playerLevelConfig?.rewards.map(r => r.id).join(', ') || '—'}`
+                ? `Próxima recompensa no nível ${playerLevel + 1}: ${nextLevel?.rewards.map(r => r.id).join(', ') || '—'}`
                 : 'Nível máximo atingido!'}
             </p>
           </motion.div>

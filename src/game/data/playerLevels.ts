@@ -106,3 +106,8 @@ export type XpSource = keyof typeof XP_SOURCES;
 export function getXpReward(source: XpSource): number {
   return XP_SOURCES[source];
 }
+/** Player-strength bonuses complement workshop upgrades in campaign battles only. */
+export function getCampaignPlayerLevelBonus(level: number) {
+  const steps = Number.isFinite(level) ? Math.max(0, Math.min(15, Math.floor(level) - 1)) : 0;
+  return { hp: steps, damagePercent: steps / 2 };
+}

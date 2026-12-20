@@ -6,7 +6,7 @@ Jogo autoral de estratégia 2D por turnos, com visual cartoon e partidas no nave
 
 ## Como jogar
 
-- **Campanha:** 24 fases e 6 batalhas contra chefes, com dez heróis jogáveis e habilidades próprias.
+- **Campanha:** 24 fases com adversários originais e 6 batalhas contra chefes, com dez heróis jogáveis. Cada arena da campanha tem três obstáculos interativos distintos, além do terreno.
 - **Oficina e arsenal:** personalize seu herói e monte seu equipamento para as batalhas.
 - **Outros modos:** Desafio Diário, Torneio local, Missões, Treinamento e Sandbox.
 - **Duelo online (beta):** convide um amigo pelo código de seis dígitos do perfil. Após o aceite, cada jogador escolhe seu herói e disputa uma partida privada de 1 contra 1. O duelo precisa de internet e não altera as fases desbloqueadas da campanha.

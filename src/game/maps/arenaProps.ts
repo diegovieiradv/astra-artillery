@@ -15,7 +15,6 @@ export const CRYSTAL_PUSH_RADIUS = 350;
 
 const AETHER_PROPS: readonly ArenaProp[] = [
   { id: 'aether-west-crate', kind: 'crate', x: 470, y: 920, width: 72, height: 40, durability: 1 },
-  { id: 'aether-east-crate', kind: 'crate', x: 1450, y: 920, width: 72, height: 40, durability: 1 },
   { id: 'aether-stone-stack', kind: 'rubble', x: 1090, y: 911, width: 100, height: 58, durability: 3 },
   // The side deck places the statue close enough for a grounded rival to feel the pulse.
   { id: 'aether-crystal-statue', kind: 'crystal', x: 1508, y: 698, width: 56, height: 64,
@@ -27,10 +26,10 @@ const PROP_ART = {
   rubble: { width: 100, height: 58, durability: 3 },
   crystal: { width: 56, height: 64, durability: 2 },
 } as const;
-const GROUND_MIXES: readonly (readonly [ArenaPropKind, ArenaPropKind])[] = [
-  ['crate', 'rubble'], ['rubble', 'crate'], ['crate', 'crate'],
-  ['rubble', 'rubble'], ['crate', 'rubble'], ['rubble', 'crate'],
-];
+const COVER_LAYOUTS = [
+  [.28, .72, .44], [.60, .28, .78], [.23, .53, .73],
+  [.66, .35, .50], [.38, .72, .57], [.64, .25, .46],
+] as const;
 
 function overlap(p: PlatformBounds, q: PlatformBounds, gap = 0) {
   return Math.abs(p.x - q.x) < (p.width + q.width) / 2 + gap &&
@@ -61,13 +60,14 @@ function placeInArena(arena: ArenaDef, stage: number, isBoss: boolean): readonly
   }
 
   const region = Math.floor((stage - 1) / 5);
-  const mixed = GROUND_MIXES[region];
+  const [crateSpot, rubbleSpot, crystalSpot] = COVER_LAYOUTS[region];
   const bend = (stage % 4 - 1.5) * 40;
-  onFloor(mixed[0], west + (east - west) * .28 + bend);
-  onFloor(mixed[1], west + (east - west) * .72 + bend);
+  const span = east - west;
+  onFloor('crate', west + span * crateSpot + bend);
+  onFloor('rubble', west + span * (isBoss ? .50 : rubbleSpot) - bend);
 
   const deck = [...arena.platforms].filter(p => p.width >= 108 && floor - (p.y - p.height / 2) <= 292)
-    .sort((a, b) => Math.abs(a.x - east + 210) - Math.abs(b.x - east + 210))
+    .sort((a, b) => Math.abs(a.x - (west + span * crystalSpot)) - Math.abs(b.x - (west + span * crystalSpot)))
     .find(p => {
       const pWithCrystal: ArenaProp = { ...PROP_ART.crystal, x: p.x,
         y: p.y - p.height / 2 - PROP_ART.crystal.height / 2, kind: 'crystal', id: '' };
@@ -78,9 +78,8 @@ function placeInArena(arena: ArenaDef, stage: number, isBoss: boolean): readonly
     props.push({ ...crystal, x: deck.x, y: deck.y - deck.height / 2 - crystal.height / 2, kind: 'crystal',
       id: `${arena.id}-crystal`, support: { x: deck.x, y: deck.y } });
   } else {
-    onFloor('crystal', west + (east - west) * (stage % 2 ? .58 : .44));
+    onFloor('crystal', west + span * crystalSpot);
   }
-  if (isBoss) onFloor('rubble', (west + east) / 2 + (stage % 2 ? -95 : 95));
   return props;
 }
 

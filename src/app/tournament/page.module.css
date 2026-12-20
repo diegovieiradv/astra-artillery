@@ -249,3 +249,8 @@
 .bracketSection > .cardTitle { color: #fff0cf; }
 .bracketSection > p { color: #ffe2bb; text-align: center; font-size: .81rem; margin: 6px 0 12px; }
 .bracketSection > .startBtn { margin-top: 16px; }
+
+@media (max-width: 360px) {
+  .sizeSelect { gap: 6px; }
+  .sizeBtn { min-width: 0; min-height: 44px; padding-inline: 5px; }
+}

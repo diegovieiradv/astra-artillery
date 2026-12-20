@@ -149,3 +149,25 @@ test('modo foto não cobre controles e deixa o jogador restaurar o HUD', async (
     await ctx.close();
   }
 });
+
+test('campanha mostra o adversário original da primeira fase, o retrato do chefe e mantém o HUD', async ({ page }) => {
+  test.setTimeout(95_000);
+  const cases = [
+    ['arena_1', 'Broto Batedor', 'enemy_sprout_1'],
+    ['boss_1', 'Verdant Guardian', 'boss_verdant_guardian'],
+  ];
+  for (const [levelId, rival, art] of cases) {
+    // New page avoids accumulating earlier session seeds on the same navigation.
+    const arena = await page.context().newPage();
+    try {
+      await seedBattle(arena, levelId);
+      await arena.goto('/game');
+      await expect(arena.getByRole('progressbar', { name: `Vida do rival: ${rival}` })).toBeVisible({ timeout: 45_000 });
+      const portrait = arena.locator(`aside[role="status"] img[src*="/${art}.webp"]`);
+      await expect(portrait).toBeVisible({ timeout: 15_000 });
+      await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth === 256)).toBe(true);
+    } finally {
+      await arena.close();
+    }
+  }
+});

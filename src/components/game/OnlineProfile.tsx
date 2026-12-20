@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ProfileEmblem } from './ProfileEmblem';
 import { useEffect, useState } from 'react';
 import type { OnlineView, Profile } from '@/game/online/duel';
 
@@ -21,5 +22,5 @@ export function OnlineProfile() {
     void onlineRequest('identity', {}, controller.signal).then(({ me }) => setProfile(me)).catch(() => {});
     return () => controller.abort();
   }, []);
-  return <Link href="/online">{profile ? `${profile.name} · #${profile.code}` : 'Definir perfil online'}</Link>;
+  return <Link href="/online">{profile && <><ProfileEmblem id={profile.emblem} size={28} />{' '}</>}{profile ? `${profile.name} · #${profile.code}` : 'Definir perfil online'}</Link>;
 }

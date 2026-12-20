@@ -3,6 +3,7 @@ import { CHARACTERS } from '../characters/registry';
 import { getWorkshopCosmetics } from '../presentation/workshopCosmetics';
 import { CAMPAIGN_SPECIAL_EFFECTS, getCampaignUpgradeBonuses, type CampaignSpecialEffect } from '../data/campaignRewards';
 import { useGameStore } from '../../stores/gameStore';
+import { getCampaignEnemy } from '../characters/campaignEnemies';
 import { battleArtTexture } from '../characters/battleArt';
 import { 
   calculateTrajectory, 
@@ -20,6 +21,7 @@ import { getArena, ArenaDef } from '../maps/arenas';
 import { arenaProps, crystalImpulse, CRYSTAL_PUSH_RADIUS, type ArenaProp } from '../maps/arenaProps';
 import { drawArenaProp } from '../presentation/arenaPropArt';
 import { trainingScenario, trainingTarget, type ModeRules, type ModeShot } from '../data/offlineModes';
+import { getCampaignPlayerLevelBonus } from '../data/playerLevels';
 import { LEVELS } from '../data/levels';
 import { 
   BossEntity, 
@@ -174,12 +176,17 @@ export class BattleScene extends Phaser.Scene {
   }
 
   init(data: BattleSceneData): void {
-    const { equippedCosmetics, upgrades } = useGameStore.getState();
+    const { equippedCosmetics, upgrades, playerLevel } = useGameStore.getState();
     this.cosmeticArt = getWorkshopCosmetics(equippedCosmetics);
     this.modeRules = data.modeRules;
     this.shots = [];
     this.elapsedMillis = 0;
     this.shop = getCampaignUpgradeBonuses(this.modeRules ? undefined : upgrades);
+    if (!this.modeRules && LEVELS.some(level => level.arenaId === data.levelId)) {
+      const bonus = getCampaignPlayerLevelBonus(playerLevel);
+      this.shop.maxHp += bonus.hp;
+      this.shop.shotDamage *= 1 + bonus.damagePercent / 100;
+    }
     this.activeSpecial = {};
     this.battleId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
     this.battleEnded = false;
@@ -339,7 +346,7 @@ export class BattleScene extends Phaser.Scene {
 
     if (grid.remaining === rows * cols) {
       if (tile.prop) {
-        drawArenaProp(g, tile.prop.kind, grid, tile.prop.durability, tile.prop.durability);
+        drawArenaProp(g, tile.prop.kind, grid, tile.prop.durability, tile.prop.durability, this.levelId);
         return;
       }
       g.fillStyle(outline, .28).fillRoundedRect(left + 4, top + 8, width, height, 8);
@@ -520,11 +527,12 @@ export class BattleScene extends Phaser.Scene {
       this.showBossIntro();
     } else {
       const cpuChar = CHARACTERS[this.registry.get('cpuCharacterId') as string] || CHARACTERS.luna;
+      const opponent = this.modeRules ? undefined : getCampaignEnemy(this.levelId);
       
       this.cpuEntity = {
         id: 'cpu',
         characterId: cpuChar.id,
-        name: cpuChar.name,
+        name: opponent?.name ?? cpuChar.name,
         hp: Math.floor(cpuChar.stats.health),
         maxHp: Math.floor(cpuChar.stats.health),
         x: arena.cpuStartX,
@@ -539,7 +547,7 @@ export class BattleScene extends Phaser.Scene {
         .setScale(2)
         .setFlipX(true);
       
-      this.rivalVisual = this.createFighterVisual(this.cpu, cpuChar.id, false, false);
+      this.rivalVisual = this.createFighterVisual(this.cpu, opponent?.id ?? cpuChar.id, false, false);
       this.physics.add.existing(this.cpu);
       (this.cpu.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
       this.physics.add.collider(this.cpu, this.ground);
@@ -555,7 +563,13 @@ export class BattleScene extends Phaser.Scene {
     
     const overlay = this.add.rectangle(cam.width / 2, cam.height / 2, cam.width, cam.height, 0x000000, 0.8).setScrollFactor(0).setDepth(100);
     
-    const bossName = this.add.text(cam.width / 2, cam.height / 2 - 50, this.bossConfig.name, {
+    const portraitKey = battleArtTexture(this.bossConfig.characterId);
+    const hasPortrait = this.textures.exists(portraitKey);
+    const crest = hasPortrait ? this.add.circle(cam.width / 2, cam.height / 2 - 108, 66, 0x492647, 0.92)
+      .setStrokeStyle(5, 0xe8ad6c).setScrollFactor(0).setDepth(101) : undefined;
+    const portrait = hasPortrait ? this.add.image(cam.width / 2, cam.height / 2 - 108, portraitKey)
+      .setDisplaySize(136, 136).setScrollFactor(0).setDepth(102) : undefined;
+    const bossName = this.add.text(cam.width / 2, cam.height / 2 + (hasPortrait ? 0 : -50), this.bossConfig.name, {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '48px',
       color: '#f8fafc',
@@ -564,31 +578,31 @@ export class BattleScene extends Phaser.Scene {
       strokeThickness: 4,
     }).setOrigin(0.5).setScrollFactor(0).setDepth(101);
     
-    const dialogue = this.add.text(cam.width / 2, cam.height / 2 + 30, this.bossConfig.introDialogue || '', {
+    const dialogue = this.add.text(cam.width / 2, cam.height / 2 + (hasPortrait ? 69 : 30), this.bossConfig.introDialogue || '', {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '24px',
       color: '#fbbf24',
-      wordWrap: { width: 600 },
+      wordWrap: { width: Math.min(600, cam.width - 48) },
     }).setOrigin(0.5).setScrollFactor(0).setDepth(101);
     
     this.bossDialogueText = dialogue;
+    const introLayers = [overlay, bossName, dialogue, ...(crest && portrait ? [crest, portrait] : [])];
+    const transition = this.reduceFighterMotion ? 0 : 500;
     
     this.tweens.add({
-      targets: [overlay, bossName, dialogue],
+      targets: introLayers,
       alpha: { from: 0, to: 1 },
-      duration: 500,
+      duration: transition,
       ease: 'Power2',
       onComplete: () => {
         this.time.delayedCall(3000, () => {
           this.tweens.add({
-            targets: [overlay, bossName, dialogue],
+            targets: introLayers,
             alpha: 0,
-            duration: 500,
+            duration: transition,
             ease: 'Power2',
             onComplete: () => {
-              overlay.destroy();
-              bossName.destroy();
-              dialogue.destroy();
+              introLayers.forEach(layer => layer.destroy());
               this.bossDialogueText = undefined;
             },
           });

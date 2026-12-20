@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { LEVELS, REGION_ORDER, type LevelConfig, type RegionId } from '@/game/data/levels';
+import { getCampaignEnemy } from '@/game/characters/campaignEnemies';
+import { battleArtPath } from '@/game/characters/battleArt';
 import styles from './WorldMapClient.module.css';
 
 interface WorldMapClientProps {
@@ -48,6 +50,9 @@ export default function WorldMapClient({ unlockedLevels, completedLevels, onStar
   const featured = regionalLevels.find((level) => level.id === previewId) ??
     regionalLevels.find((level) => isUnlocked(level) && !completedLevels[level.arenaId]) ??
     regionalLevels[0];
+  const fieldEnemy = featured.bossConfig
+    ? { id: featured.bossConfig.characterId, name: featured.bossConfig.name }
+    : getCampaignEnemy(featured.arenaId);
   const stars = LEVELS.reduce((total, level) => total + (completedLevels[level.arenaId]?.stars ?? 0), 0);
   const done = LEVELS.filter((level) => !!completedLevels[level.arenaId]).length;
 
@@ -121,10 +126,10 @@ export default function WorldMapClient({ unlockedLevels, completedLevels, onStar
           {regionalLevels.map((level) => stageButton(level, false))}
         </div>
         <div className={styles.fieldCard}>
-          <span className={styles.fieldGlyph} style={{ backgroundColor: region.color }} aria-hidden="true">{region.glyph}</span>
+          <span className={styles.fieldGlyph} style={{ backgroundColor: region.color }} aria-hidden="true">{fieldEnemy ? <img className={styles.fieldEnemy} src={`/${battleArtPath(fieldEnemy.id)}`} alt="" /> : region.glyph}</span>
           <div className={styles.fieldBody}>
             <p className={styles.fieldRegion}>{region.name} <span>· {regionalLevels.filter(isUnlocked).length} de {regionalLevels.length} disponíveis</span></p>
-            <p className={styles.fieldStage}><strong>{featured.name}</strong> <span>· {DIFFICULTY[featured.difficulty]} · {completedLevels[featured.arenaId] ? 'Concluída' : isUnlocked(featured) ? 'Pronta para jogar' : 'Bloqueada'}</span></p>
+            <p className={styles.fieldStage}><strong>{featured.name}</strong> <span>{fieldEnemy ? `· ${fieldEnemy.name} ` : ''}· {DIFFICULTY[featured.difficulty]} · {completedLevels[featured.arenaId] ? 'Concluída' : isUnlocked(featured) ? 'Pronta para jogar' : 'Bloqueada'}</span></p>
           </div>
         </div>
         <p className={styles.legend}><span>◆ Disponível</span><span>★ Chefe</span><span>◌ Bloqueada</span></p>

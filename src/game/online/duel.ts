@@ -1,4 +1,5 @@
 import { BATTLE_HERO_IDS } from '@/game/characters/battleArt';
+import type { ProfileEmblemId } from './emblems';
 import { calculateTrajectory } from '@/game/physics/Ballistics';
 
 export type Hero = typeof BATTLE_HERO_IDS[number];
@@ -43,7 +44,7 @@ export function duelWinner(hp: [number, number], turn: number): Side | 'draw' | 
   return hp[0] === hp[1] ? 'draw' : hp[0] > hp[1] ? 0 : 1;
 }
 
-export type Profile = { code: string; name: string; online: boolean };
+export type Profile = { code: string; name: string; online: boolean; emblem?: ProfileEmblemId };
 export type Invitation = { id: string; from: Profile; to: Profile };
 export type Duel = {
   id: string; players: [Profile, Profile]; heroes: [Hero | null, Hero | null];

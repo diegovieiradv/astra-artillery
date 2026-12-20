@@ -1,3 +1,4 @@
+import { getCampaignPlayerLevelBonus } from './playerLevels';
 import { describe, it, expect } from 'vitest';
 import {
   PLAYER_LEVELS,
@@ -200,4 +201,11 @@ it('should return correct level for XP between thresholds', () => {
       expect(titleLevels.map(l => l.level)).toEqual([5, 9, 14, 19, 24, 29]);
     });
   });
+});
+it('aplica bônus graduais e limitados do nível apenas como valores de campanha', () => {
+  expect(getCampaignPlayerLevelBonus(1)).toEqual({ hp: 0, damagePercent: 0 });
+  expect(getCampaignPlayerLevelBonus(2)).toEqual({ hp: 1, damagePercent: 0.5 });
+  expect(getCampaignPlayerLevelBonus(16)).toEqual({ hp: 15, damagePercent: 7.5 });
+  expect(getCampaignPlayerLevelBonus(30)).toEqual(getCampaignPlayerLevelBonus(16));
+  expect(getCampaignPlayerLevelBonus(NaN)).toEqual(getCampaignPlayerLevelBonus(1));
 });

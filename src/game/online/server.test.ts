@@ -22,8 +22,18 @@ describe('duelo privado', () => {
     expect(a.view.me?.code).not.toEqual(b.view.me?.code);
     expect(act('save', a.session, { name: 'Piloto A' }).view.me).toMatchObject({ code: a.view.me?.code, name: 'Piloto A' });
     expect(act('snapshot').view.me).toBeNull();
-    expect(Object.keys(act('identity', a.session).view.me!)).toEqual(['code', 'name', 'online']);
+    expect(Object.keys(act('identity', a.session).view.me!)).toEqual(['code', 'name', 'online', 'emblem']);
     expect(act('identity', a.session, {}, 100_000).view.me?.online).toBe(false);
+  });
+  it('mantém o código dos perfis antigos e aceita apenas emblemas do catálogo', () => {
+    const { state, act, a } = setup();
+    const code = a.view.me!.code;
+    delete state.profiles[code].emblem;
+    expect(act('identity', a.session).view.me?.emblem).toBe('sun');
+    expect(act('save', a.session, { name: 'Pilota Astra', emblem: 'wing' }).view.me).toMatchObject({ code, emblem: 'wing' });
+    expect(act('save', a.session, { name: 'Pilota Astra Dois' }).view.me).toMatchObject({ code, emblem: 'wing' });
+    expect(() => act('save', a.session, { name: 'Pilota Astra', emblem: 'inventado' })).toThrow('Escolha um emblema válido');
+    expect(act('identity', a.session).view.me?.emblem).toBe('wing');
   });
   it('previne acesso de terceiros, turnos fora de ordem e confirma resultado idêntico nas duas sessões', () => {
     const { state, act, a, b, c, id } = setup();

@@ -145,3 +145,5 @@
   .region { min-block-size: 26px; }
   .phase { min-block-size: 28px; }
 }
+
+.fieldEnemy { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; display: block; }

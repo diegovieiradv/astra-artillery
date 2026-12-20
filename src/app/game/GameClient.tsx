@@ -10,6 +10,7 @@ import { WeatherIndicator } from '@/components/game/WeatherIndicator';
 import { PauseOverlay } from '@/components/game/PauseOverlay';
 import { CampaignDialogue } from '@/components/game/CampaignDialogue';
 import { CAMPAIGN_ENDING, CAMPAIGN_FINAL_LEVEL, isCampaignSceneSeen, markCampaignSceneSeen } from '@/game/presentation/campaignStory';
+import { getCampaignEnemy } from '@/game/characters/campaignEnemies';
 import { HeroEntrance } from '@/components/game/HeroEntrance';
 import { IllustratedLoading } from '@/components/loading/IllustratedLoading';
 import { ContextualTipToast } from '@/components/ui/ContextualTipToast';
@@ -166,6 +167,7 @@ export default function GameClient() {
   const playerCharacter = modeBattle ? CHARACTERS[modeBattle.playerId] : battle.playerCharacter;
   const cpuCharacter = modeBattle ? CHARACTERS[modeBattle.cpuId] : battle.cpuCharacter;
   const levelId = modeBattle?.levelId ?? battle.levelId;
+  const campaignOpponent = modeKind ? undefined : getCampaignEnemy(levelId);
   const difficulty = modeBattle?.difficulty ?? battle.difficulty;
   const [modeNote, setModeNote] = useState<string>();
   const [wind, setWind] = useState(0);
@@ -467,7 +469,7 @@ export default function GameClient() {
           turns={turnsPlayed}
           damageDealt={playerDamageDealt}
           damageTaken={cpuDamageDealt}
-          opponent={boss?.name ?? cpuCharacter?.name ?? 'O adversário'}
+          opponent={boss?.name ?? campaignOpponent?.name ?? cpuCharacter?.name ?? 'O adversário'}
           stageNumber={playedLevel?.id}
           stageName={playedLevel?.name ?? arena.name}
           finalStage={!mode && levelId === CAMPAIGN_FINAL_LEVEL}
@@ -544,7 +546,7 @@ export default function GameClient() {
           <div className={styles.photoOverlays} hidden={photoMode}>
             {arenaVisible && battleHealth && <BattleHealth health={battleHealth} />}
             {arenaVisible && playerCharacter && <HeroEntrance key={playerCharacter.id} hero={playerCharacter}
-              enemy={cpuCharacter ?? undefined} boss={boss} reduceMotion={settings.reduceMotion} />}
+              enemy={cpuCharacter && campaignOpponent ? { id: cpuCharacter.id, name: campaignOpponent.name, artId: campaignOpponent.id } : cpuCharacter ?? undefined} boss={boss ? { ...boss, artId: boss.characterId } : undefined} reduceMotion={settings.reduceMotion} />}
           </div>
         </div>
 

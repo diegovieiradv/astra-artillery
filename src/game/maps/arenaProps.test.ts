@@ -2,33 +2,66 @@ import { describe, expect, it } from 'vitest';
 import { arenaProps, crystalImpulse } from './arenaProps';
 import { getArena } from './arenas';
 import { LEVELS } from '../data/levels';
+import { arenaPropIllustration } from '../presentation/arenaPropArt';
+import { carveTerrain, createTerrainGrid, terrainContainsPoint, terrainRuns } from '../physics/TerrainCutouts';
 import { damagePlatform } from '../physics/ArenaTerrain';
 import { calculateTrajectory, getProjectilePhysicsConfig } from '../physics/Ballistics';
 
-describe('obstáculos da primeira arena', () => {
+describe('obstáculos das arenas', () => {
   const arena = getArena('arena_1');
   const props = arenaProps(arena.id);
 
-  it('preserva dois caixotes, pedras e estátua na fase 1 e distribui cobertura pelas 30', () => {
-    expect(props.map(p => p.kind)).toEqual(['crate', 'crate', 'rubble', 'crystal']);
-    expect(new Set(props.map(p => p.id)).size).toBe(4);
+  it('distribui exatamente três obstáculos distintos nas 30 arenas, incluindo chefes', () => {
+    expect(props.map(p => p.kind)).toEqual(['crate', 'rubble', 'crystal']);
+    expect(new Set(props.map(p => p.id)).size).toBe(3);
     expect(arenaProps('unknown')).toEqual([]);
     for (const { arenaId } of LEVELS) {
       const geometry = getArena(arenaId);
       const placed = arenaProps(arenaId);
-      expect(placed.length, arenaId).toBeGreaterThanOrEqual(2);
+      expect(placed.map(p => p.kind).sort(), arenaId).toEqual(['crate', 'crystal', 'rubble']);
       expect(new Set(placed.map(p => p.id)).size, arenaId).toBe(placed.length);
       for (const p of placed) {
         expect(Math.abs(p.x - geometry.playerStartX), p.id).toBeGreaterThan(p.width / 2 + 90);
         expect(Math.abs(p.x - geometry.cpuStartX), p.id).toBeGreaterThan(p.width / 2 + 90);
         const seat = p.support && geometry.platforms.find(q => q.x === p.support?.x && q.y === p.support?.y);
         expect(p.y + p.height / 2, p.id).toBe(seat ? seat.y - seat.height / 2 : Math.min(geometry.groundY, 940));
-        for (const q of placed.filter(other => other.id !== p.id)) {
+        for (const q of [...geometry.platforms, ...placed.filter(other => other.id !== p.id)]) {
           expect(Math.abs(p.x - q.x) >= (p.width + q.width) / 2 ||
             Math.abs(p.y - q.y) >= (p.height + q.height) / 2, p.id).toBe(true);
         }
       }
     }
+  });
+
+  it('usa 15 silhuetas regionais inéditas, sem mudar as ilustrações de Aether', () => {
+    const forms = new Set<string>();
+    const contours = new Set<string>();
+    for (const level of LEVELS) for (const prop of arenaProps(level.arenaId)) {
+      const art = arenaPropIllustration(level.arenaId, prop.kind);
+      if (level.regionId === 'green_valley') expect(art).toBeUndefined();
+      else {
+        expect(art).toBeDefined();
+        forms.add(art!.form);
+        contours.add(JSON.stringify(art!.points));
+        expect(art!.points.every(point => point.every(n => n >= 0 && n <= 1))).toBe(true);
+      }
+    }
+    expect(forms.size).toBe(15);
+    expect(contours.size).toBe(15);
+  });
+
+  it('registra colisão e permite destruir/desobstruir os 90 obstáculos', () => {
+    let total = 0;
+    for (const level of LEVELS) for (const prop of arenaProps(level.arenaId)) {
+      const grid = createTerrainGrid(prop);
+      expect(terrainContainsPoint(terrainRuns(grid), prop.x, prop.y), prop.id).toBe(true);
+      let hp = prop.durability;
+      while (hp > 0) hp = damagePlatform(hp, prop, prop.x, prop.y);
+      carveTerrain(grid, prop.x, prop.y, Math.hypot(prop.width, prop.height));
+      expect(terrainRuns(grid), prop.id).toHaveLength(0);
+      total++;
+    }
+    expect(total).toBe(90);
   });
 
   it('assenta a cobertura no chão ou na plataforma, sem bloquear os pontos de entrada', () => {
