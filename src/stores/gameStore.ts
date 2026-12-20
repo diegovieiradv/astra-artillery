@@ -2121,6 +2121,7 @@ interface BattleState {
   playerCharacter: Character | null;
   cpuCharacter: Character | null;
   levelId: string | null;
+  campaignProjectile: import('@/game/data/campaignPresets').CampaignProjectile;
   difficulty: 'easy' | 'normal' | 'hard';
   battleResult: 'playing' | 'player_win' | 'cpu_win' | 'draw' | null;
   turnsPlayed: number;
@@ -2128,7 +2129,7 @@ interface BattleState {
   cpuDamageDealt: number;
   weather: 'clear' | 'windy' | 'rain' | 'storm' | 'fog' | 'sandstorm' | 'snow';
   
-  setBattleConfig: (config: { playerCharacter: Character; cpuCharacter: Character; levelId: string; difficulty: 'easy' | 'normal' | 'hard' }) => void;
+  setBattleConfig: (config: { playerCharacter: Character; cpuCharacter: Character; levelId: string; campaignProjectile?: BattleState['campaignProjectile']; difficulty: 'easy' | 'normal' | 'hard' }) => void;
   setWeather: (weather: BattleState['weather']) => void;
   recordDamage: (isPlayer: boolean, damage: number) => void;
   incrementTurns: () => void;
@@ -2141,13 +2142,14 @@ export const useBattleStore = create<BattleState>((set) => ({
   cpuCharacter: null,
   levelId: null,
   difficulty: 'normal',
+  campaignProjectile: 'normal',
   battleResult: 'playing',
   turnsPlayed: 0,
   playerDamageDealt: 0,
   cpuDamageDealt: 0,
   weather: 'clear',
   
-  setBattleConfig: (config) => set(config),
+  setBattleConfig: (config) => set({ ...config, campaignProjectile: config.campaignProjectile ?? 'normal' }),
   
   setWeather: (weather) => set({ weather }),
   
@@ -2165,6 +2167,7 @@ export const useBattleStore = create<BattleState>((set) => ({
     cpuCharacter: null,
     levelId: null,
     difficulty: 'normal',
+    campaignProjectile: 'normal',
     battleResult: 'playing',
     turnsPlayed: 0,
     playerDamageDealt: 0,

@@ -1,3 +1,4 @@
+import type { CampaignProjectile } from '@/game/data/campaignPresets';
 import { useEffect, useRef, useCallback, useState } from 'react';
 import * as Phaser from 'phaser';
 import { createGameConfig } from '@/game/config/phaser';
@@ -22,6 +23,7 @@ interface UsePhaserGameOptions {
   cpuCharacterId?: string;
   levelId?: string;
   modeRules?: ModeRules;
+  campaignProjectile?: CampaignProjectile;
   enabled?: boolean;
   difficulty?: 'easy' | 'normal' | 'hard';
 }
@@ -45,6 +47,7 @@ export function usePhaserGame({
   levelId = 'arena_1',
   difficulty = 'normal',
   modeRules,
+  campaignProjectile,
   enabled = true,
 }: UsePhaserGameOptions) {
   const gameRef = useRef<Phaser.Game | null>(null);
@@ -169,11 +172,11 @@ export function usePhaserGame({
     if (battleScene && battleScene.scene.isSleeping()) {
       battleScene.scene.wake();
     } else if (battleScene && battleScene.scene.isActive()) {
-      battleScene.events.emit('restart-battle', { levelId, difficulty, modeRules });
+      battleScene.events.emit('restart-battle', { levelId, difficulty, modeRules, campaignProjectile });
     } else {
-      game.scene.start('BattleScene', { levelId, difficulty, playerCharacterId, cpuCharacterId, modeRules });
+      game.scene.start('BattleScene', { levelId, difficulty, playerCharacterId, cpuCharacterId, modeRules, campaignProjectile });
     }
-  }, [playerCharacterId, cpuCharacterId, levelId, difficulty, modeRules]);
+  }, [playerCharacterId, cpuCharacterId, levelId, difficulty, modeRules, campaignProjectile]);
 
   const startWorldMap = useCallback((data: { unlockedLevels: string[]; completedLevels: Record<string, { stars: number; bestTurns: number; bestDamage: number }>; currentLevelId?: string }) => {
     const game = gameRef.current;

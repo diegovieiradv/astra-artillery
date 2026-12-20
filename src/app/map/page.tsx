@@ -12,6 +12,7 @@ import { getCampaignIntro, isCampaignSceneSeen, markCampaignSceneSeen } from '@/
 import WorldMapClient from './WorldMapClient';
 import { audioManager } from '@/utils/audio';
 import { enterBattleFullscreen } from '@/utils/fullscreen';
+import { campaignProjectile, readActiveCampaignPreset, type CampaignPreset } from '@/game/data/campaignPresets';
 import styles from './page.module.css';
 
 const characters = getAllCharacters();
@@ -24,9 +25,12 @@ export default function MapPage() {
   const [hydrated, setHydrated] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [storyLevel, setStoryLevel] = useState<LevelConfig | null>(null);
-  const player = characters.find(({ id }) => id === selectedCharacterId);
+  const [preset, setPreset] = useState<CampaignPreset>();
+  const player = characters.find(({ id }) => id === (preset?.characterId ?? selectedCharacterId));
+  const projectile = campaignProjectile(preset?.projectile);
 
   useEffect(() => {
+    setPreset(readActiveCampaignPreset());
     const stop = useGameStore.persist.onFinishHydration(() => setHydrated(true));
     setHydrated(useGameStore.persist.hasHydrated());
     return stop;
@@ -48,10 +52,11 @@ export default function MapPage() {
       cpuCharacter: cpu,
       levelId: level.arenaId,
       difficulty: level.difficulty,
+      campaignProjectile: projectile,
     });
     try {
       sessionStorage.setItem('astra-current-battle', JSON.stringify({
-        playerId: player.id, cpuId: cpu.id, levelId: level.arenaId,
+        playerId: player.id, cpuId: cpu.id, levelId: level.arenaId, campaignProjectile: projectile,
       }));
     } catch { /* Local storage may be unavailable in private contexts. */ }
     // Ask during the phase/dialog button gesture. Offline full-page navigation

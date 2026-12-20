@@ -1,5 +1,7 @@
 'use client';
 
+import { readActiveCampaignPreset, setActiveCampaignPreset, type CampaignPreset } from '@/game/data/campaignPresets';
+
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -25,13 +27,18 @@ export default function CharactersPage() {
   const savedId = useGameStore((state) => state.selectedCharacterId);
   const selectCharacter = useGameStore((state) => state.selectCharacter);
   const reduceMotion = useGameStore((state) => state.settings.reduceMotion);
+  const [activePreset, setActivePreset] = useState<CampaignPreset>();
   const [selectedId, setSelectedId] = useState<string | null>(savedId);
   const [mapLoading, setMapLoading] = useState(false);
   const [mapError, setMapError] = useState(false);
   const [mapPercent, setMapPercent] = useState(0);
   const mapAttempt = useRef(0);
 
-  useEffect(() => setSelectedId(savedId), [savedId]);
+  useEffect(() => {
+    const preset = readActiveCampaignPreset();
+    setActivePreset(preset);
+    setSelectedId(preset?.characterId ?? savedId);
+  }, [savedId]);
   useEffect(() => () => { mapAttempt.current += 1; }, []);
 
   const selected = characters.find((character) => character.id === selectedId) ?? characters[0];
@@ -49,7 +56,14 @@ export default function CharactersPage() {
       });
       await new Promise((resolve) => setTimeout(resolve, reduceMotion ? 35 : 320));
       if (current === mapAttempt.current) {
-        selectCharacter(selected.id);
+        const preset = readActiveCampaignPreset();
+        if (preset?.characterId !== selected.id) {
+          if (preset && !setActiveCampaignPreset()) {
+            setMapError(true);
+            return;
+          }
+          selectCharacter(selected.id);
+        }
         if (navigator.onLine) router.push('/map');
         else window.location.assign('/map');
       }
@@ -136,11 +150,16 @@ export default function CharactersPage() {
                   ))}
                 </dl>
                 <p className={styles.ability}><strong>{selected.specialAbility.name}</strong>{selected.specialAbility.description}</p>
+                {activePreset && <p className={styles.ability} id="campaign-preset-choice">
+                  {selected.id === activePreset.characterId ? `Preset equipado: ${activePreset.name}.`
+                    : 'Confirmar outro herói desequipa o preset da campanha.'}
+                </p>}
               </div>
               <button
                 type="button"
                 className="astra-button"
                 aria-label="Confirmar herói"
+                aria-describedby={activePreset ? "campaign-preset-choice" : undefined}
                 disabled={mapLoading}
                 onClick={openMap}
               >

@@ -6,76 +6,79 @@ import { motion } from 'framer-motion';
 import { getAllCharacters } from '@/game/characters/registry';
 import styles from './page.module.css';
 
-interface LoadoutPreset {
-  id: string;
-  name: string;
-  characterId: string;
-  projectile: string;
-  equipment: string[];
-  createdAt: string;
-}
+import { PRESETS_KEY, CAMPAIGN_PROJECTILES as PROJECTILE_LABELS, campaignProjectile,
+  readCampaignPresets, readActiveCampaignPreset, setActiveCampaignPreset, type CampaignPreset } from '@/game/data/campaignPresets';
 
-const STORAGE_KEY = 'astra-artillery-loadouts';
-const PROJECTILE_LABELS: Record<string, string> = { normal: 'Normal', piercing: 'Perfurante', bouncing: 'Saltitante', cluster: 'Explosivo' };
-const PROJECTILE_OPTIONS = Object.keys(PROJECTILE_LABELS);
-
-function getLoadouts(): LoadoutPreset[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch { return []; }
-}
-
-function saveLoadouts(loadouts: LoadoutPreset[]): void {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(loadouts)); } catch {}
-}
+const PROJECTILE_OPTIONS = Object.keys(PROJECTILE_LABELS) as (keyof typeof PROJECTILE_LABELS)[];
 
 export default function LoadoutsPage() {
   const characters = getAllCharacters();
-  const [loadouts, setLoadouts] = useState<LoadoutPreset[]>([]);
+  const [loadouts, setLoadouts] = useState<CampaignPreset[]>([]);
+  const [activeId, setActiveId] = useState<string>();
+  const [status, setStatus] = useState('');
   const [mounted, setMounted] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formName, setFormName] = useState('');
   const [formCharacter, setFormCharacter] = useState('kai');
-  const [formProjectile, setFormProjectile] = useState('normal');
+  const [formProjectile, setFormProjectile] = useState<keyof typeof PROJECTILE_LABELS>('normal');
 
   useEffect(() => {
     setMounted(true);
-    setLoadouts(getLoadouts());
+    const presets = readCampaignPresets();
+    setLoadouts(presets);
+    setActiveId(readActiveCampaignPreset(presets)?.id);
   }, []);
+
+  const persist = (presets: CampaignPreset[]) => {
+    try {
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+      setLoadouts(presets);
+      return true;
+    } catch {
+      setStatus('Não foi possível salvar neste navegador.');
+      return false;
+    }
+  };
+  const equip = (preset?: CampaignPreset) => {
+    if (!setActiveCampaignPreset(preset)) {
+      setStatus('Não foi possível alterar o preset equipado.');
+      return;
+    }
+    setActiveId(preset?.id);
+    setStatus(preset ? `${preset.name} equipado na campanha.` : 'Preset desequipado.');
+  };
 
   const handleSave = () => {
     if (!formName.trim()) return;
     const updated = loadouts.filter(l => l.id !== editingId);
-    const newLoadout: LoadoutPreset = {
+    const previous = loadouts.find(l => l.id === editingId);
+    const newLoadout: CampaignPreset = {
       id: editingId || `loadout-${Date.now()}`,
       name: formName.trim(),
       characterId: formCharacter,
       projectile: formProjectile,
-      equipment: [],
-      createdAt: new Date().toISOString(),
+      equipment: previous?.equipment ?? [],
+      createdAt: previous?.createdAt ?? new Date().toISOString(),
     };
     updated.push(newLoadout);
-    saveLoadouts(updated);
-    setLoadouts(updated);
+    if (!persist(updated)) return;
     setEditingId(null);
     setFormName('');
     setFormCharacter('kai');
     setFormProjectile('normal');
   };
 
-  const handleEdit = (loadout: LoadoutPreset) => {
+  const handleEdit = (loadout: CampaignPreset) => {
     setEditingId(loadout.id);
     setFormName(loadout.name);
     setFormCharacter(loadout.characterId);
-    setFormProjectile(loadout.projectile);
+    setFormProjectile(campaignProjectile(loadout.projectile));
   };
 
   const handleDelete = (id: string) => {
     const updated = loadouts.filter(l => l.id !== id);
-    saveLoadouts(updated);
-    setLoadouts(updated);
+    if (!persist(updated)) return;
+    if (id === activeId) equip();
     if (editingId === id) setEditingId(null);
   };
 
@@ -148,6 +151,8 @@ export default function LoadoutsPage() {
           )}
         </motion.div>
 
+        <p className={styles.emptyText}>O preset equipa herói e projétil só na campanha. Cada projétil tem parâmetros próprios de trajetória e impacto. Não altera a Oficina nem os outros modos.</p>
+        <p role="status">{status}</p>
         <div className={styles.loadoutList}>
           {loadouts.length === 0 ? (
             <p className={styles.emptyText}>Nenhum preset criado ainda.</p>
@@ -157,11 +162,15 @@ export default function LoadoutsPage() {
               return (
                 <div key={loadout.id} className={styles.loadoutItem}>
                   <div className={styles.loadoutInfo}>
-                    <span className={styles.loadoutName}>{loadout.name}</span>
+                    <span className={styles.loadoutName}>{loadout.name}{activeId === loadout.id && <span> · Equipado</span>}</span>
                     <span className={styles.loadoutChar}>{char?.name || loadout.characterId}</span>
-                    <span className={styles.loadoutProj}>{PROJECTILE_LABELS[loadout.projectile] ?? loadout.projectile}</span>
+                    <span className={styles.loadoutProj}>{PROJECTILE_LABELS[campaignProjectile(loadout.projectile)]}</span>
                   </div>
                   <div className={styles.loadoutActions}>
+                    <button className={styles.editBtn} type="button" onClick={() => equip(activeId === loadout.id ? undefined : loadout)}>
+                      {activeId === loadout.id ? 'Desequipar' : 'Equipar'}
+                    </button>
+                    {activeId === loadout.id && <Link className={styles.editBtn} href="/map">Usar na campanha</Link>}
                     <button className={styles.editBtn} onClick={() => handleEdit(loadout)}>Editar</button>
                     <button className={styles.deleteBtn} onClick={() => handleDelete(loadout.id)}>Excluir</button>
                   </div>

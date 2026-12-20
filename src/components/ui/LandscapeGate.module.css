@@ -7,3 +7,4 @@
 .dialog img { margin: 0 auto 8px; border-radius: 13px; }
 .dialog h2 { font-size: 1.36rem; font-weight: 950; margin-top: 4px; }
 .dialog p:not(:global(.astra-kicker)) { margin: 8px 0 16px; font-size: .9rem; }
+.actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }

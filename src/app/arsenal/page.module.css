@@ -412,3 +412,9 @@
     linear-gradient(45deg, #7d453d 50%, transparent 51%) center / 6px 6px no-repeat,
     linear-gradient(90deg, transparent, #7d453d 36%, transparent 46% 54%, #7d453d 64%, transparent) center / 100% 1px no-repeat;
 }
+
+/* Keep the full item counter on screen on narrow portrait phones. */
+@media (max-width: 360px) and (orientation: portrait) {
+  .header { column-gap: 6px; padding-inline-end: 10px; }
+  .count { max-width: 5.4rem; white-space: normal; line-height: 1.2; text-align: end; }
+}

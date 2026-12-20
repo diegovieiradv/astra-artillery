@@ -24,6 +24,7 @@ import { drawArenaProp } from '../presentation/arenaPropArt';
 import { GUIDED_TRAINING_EVENT, guidedFeedback } from '../data/guidedTraining';
 import { trainingScenario, trainingTarget, type ModeRules, type ModeShot } from '../data/offlineModes';
 import { getCampaignPlayerLevelBonus } from '../data/playerLevels';
+import { battleCampaignProjectile, type CampaignProjectile } from '../data/campaignPresets';
 import { LEVELS } from '../data/levels';
 import { 
   BossEntity, 
@@ -57,6 +58,7 @@ type BattleProjectile = Phaser.GameObjects.Sprite & {
 
 interface BattleSceneData {
   modeRules?: ModeRules;
+  campaignProjectile?: CampaignProjectile;
   playerCharacterId: string;
   cpuCharacterId: string;
   levelId: string;
@@ -115,6 +117,7 @@ export class BattleScene extends Phaser.Scene {
   private activeSpecial: CampaignSpecialEffect = {};
   private battleId = '';
   private modeRules?: ModeRules;
+  private campaignProjectile: CampaignProjectile = 'normal';
   private shots: ModeShot[] = [];
   private elapsedMillis = 0;
 
@@ -183,6 +186,7 @@ export class BattleScene extends Phaser.Scene {
     const { equippedCosmetics, upgrades, playerLevel } = useGameStore.getState();
     this.cosmeticArt = getWorkshopCosmetics(equippedCosmetics);
     this.modeRules = data.modeRules;
+    this.campaignProjectile = battleCampaignProjectile(data.levelId, Boolean(data.modeRules), data.campaignProjectile);
     this.shots = [];
     this.lastShotPower = null;
     this.shotHudKey = '';
@@ -478,7 +482,7 @@ export class BattleScene extends Phaser.Scene {
       facing: 'right',
       isPlayer: true,
       abilityCooldown: 0,
-      projectileType: this.modeRules?.projectile ?? 'normal',
+      projectileType: this.modeRules ? this.modeRules.projectile ?? 'normal' : this.campaignProjectile,
     };
     
     // Set player's selected projectile type from registry or store
@@ -849,7 +853,11 @@ export class BattleScene extends Phaser.Scene {
     const origin = trajectory[0];
     if (!origin) { this.currentPhase = 'aiming'; return; }
     const legacyKey = projectileTypeConfig?.visual?.spriteKey || 'projectile';
-    const spriteKey = legacyKey === 'projectile' && this.textures.exists('astra_orb') ? 'astra_orb' : legacyKey;
+    const presetFallback = owner === 'player' && this.campaignProjectile !== 'normal' &&
+      !this.textures.exists(legacyKey);
+    const spriteKey = presetFallback || legacyKey === 'projectile'
+      ? (this.textures.exists('astra_orb') ? 'astra_orb' : 'projectile')
+      : legacyKey;
     const scale = projectileTypeConfig?.visual?.scale || 1.5;
     
     const visual = owner === 'player' ? this.playerVisual : this.rivalVisual;
@@ -922,7 +930,7 @@ export class BattleScene extends Phaser.Scene {
       shot.range = Math.abs(target.x - attacker.x);
       shot.precise = distance <= 36;
     }
-    const profile = shot && this.modeRules ? getProjectilePhysicsConfig(shot.projectile) : undefined;
+    const profile = shot && (this.modeRules || this.campaignProjectile !== 'normal') ? getProjectilePhysicsConfig(shot.projectile) : undefined;
     const shotRadius = playerShot ? this.shop.blastRadius * (1 + (this.activeSpecial.radius ?? 0)) : 1;
     const shotDamage = playerShot ? this.shop.shotDamage * (1 + (this.activeSpecial.damage ?? 0)) : 1;
     const mitigation = playerShot ? 1 : this.shop.damageTaken * (1 - (this.activeSpecial.shield ?? 0));

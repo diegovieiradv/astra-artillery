@@ -1,5 +1,7 @@
 'use client';
 
+import { LandscapeGate } from '@/components/ui/LandscapeGate';
+import { campaignProjectile } from '@/game/data/campaignPresets';
 import { useEffect, useId, useMemo, useRef, useState, useCallback, type Ref } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePhaserGame } from '@/hooks/usePhaserGame';
@@ -304,6 +306,7 @@ export default function GameClient() {
     levelId: levelId ?? undefined,
     difficulty,
     modeRules: rules,
+    campaignProjectile: battle.campaignProjectile,
     enabled: Boolean(playerCharacter && cpuCharacter),
   });
 
@@ -403,7 +406,8 @@ export default function GameClient() {
       const selectedLevel = LEVELS.find((level) => level.arenaId === saved?.levelId);
       if (player && rival && selectedLevel) {
         setBattleConfig({ playerCharacter: player, cpuCharacter: rival,
-          levelId: selectedLevel.arenaId, difficulty: selectedLevel.difficulty });
+          levelId: selectedLevel.arenaId, difficulty: selectedLevel.difficulty,
+          campaignProjectile: campaignProjectile(saved?.campaignProjectile) });
         return;
       }
     } catch { /* Fall back to selecting a hero again. */ }
@@ -502,6 +506,7 @@ export default function GameClient() {
 
   return (
     <div className={styles.page}>
+      <LandscapeGate onBack={() => leaveBattle(modeReturn)} />
       <div className={styles.gameContainer} role="application" aria-label="Area de jogo" data-battle-ready={arenaVisible} data-art-ready={artState === 'ready'} data-art-state={artState} data-engine-ready={battleReady}>
         {!arenaVisible && (
           <IllustratedLoading title="Preparando a arena" reduceMotion={settings.reduceMotion}

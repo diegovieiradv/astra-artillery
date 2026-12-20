@@ -10,7 +10,6 @@ import { ClientErrorBoundary } from '@/components/game/ClientErrorBoundary';
 import { AccessibilityEnforcer } from '@/components/ui/AccessibilityEnforcer';
 import { UpdateBanner } from '@/components/ui/UpdateBanner';
 import { GameVolume } from '@/components/ui/GameVolume';
-import { LandscapeGate } from '@/components/ui/LandscapeGate';
 
 export const metadata: Metadata = {
   title: 'Astra Artillery - Jogo de Artilharia 2D',
@@ -82,7 +81,6 @@ export default function RootLayout({
           <GameVolume />
           <LoadingScreen />
           <UpdateBanner />
-          <LandscapeGate />
           {process.env.NODE_ENV === 'production' && <script
             dangerouslySetInnerHTML={{
               __html: `
