@@ -203,3 +203,18 @@
   .statsGrid dd { margin-top: 1px; line-height: 1.2; }
   .actions { margin-top: 5px; }
 }
+
+/* Keep confirmation controls reachable when mobile browser chrome shrinks the viewport. */
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+
+@media (max-height: 380px) {
+  .dialog { padding: 12px 15px; }
+}

@@ -1,3 +1,6 @@
+import { EMPTY_MISSION_BATTLES, countMissionVictory, deriveMissions, type MissionBattleStats } from '@/game/data/missionProgress';
+import type { BattleEndEvent } from '@/types/battle';
+import { dateSeed } from '@/utils/seeds';
 import { campaignVictory, getCampaignUpgradeBonuses, MAX_CAMPAIGN_UPGRADE, type CampaignUpgradeType } from '@/game/data/campaignRewards';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -155,6 +158,7 @@ export interface GameState {
   
   // Missions
   missions: Record<string, MissionProgress>;
+  missionBattleStats: MissionBattleStats;
   completedMissions: string[];
   
   // Achievements
@@ -208,6 +212,7 @@ export interface GameState {
   selectCharacter: (characterId: string) => void;
   unlockLevel: (levelId: string) => void;
   rewardedCampaignBattles?: string[];
+  onlineDuelRewards?: Record<string, number>;
   completeCampaignBattle: (levelId: string, data: { battleId: string; stars: number; turns: number; damage: number; damageTaken: number }) => number;
   completeLevel: (levelId: string, data: { stars: number; turns: number; damage: number }) => void;
   updateSettings: (settings: Partial<GameState['settings']>) => void;
@@ -273,8 +278,14 @@ export interface GameState {
   getMasteryProgress: (characterId: string) => { current: number; required: number; percent: number };
   checkMasteryLevelUp: (characterId: string) => { leveledUp: boolean; newLevel: number; rewards: any[] };
   
+  startTraining: (modeId: string) => void;
+  completeTraining: (modeId: string, stats: { shots: number; hits: number; damage: number; time: number }) => void;
+  cancelTraining: () => void;
+
   // Mission actions
   getAvailableMissions: () => MissionConfig[];
+  refreshMissions: () => void;
+  recordMissionVictory: (hero: string, result: BattleEndEvent) => void;
   getMissionProgress: (missionId: string) => MissionProgress | undefined;
   startMission: (missionId: string) => void;
   updateMissionProgress: (missionId: string, progress: Record<string, number>) => void;
@@ -510,12 +521,14 @@ export const useGameStore = create<GameState>()(
         },
       })),
       
-      recordSpecialUse: () => set((state) => ({
-        statistics: {
-          ...state.statistics,
-          specialsUsed: state.statistics.specialsUsed + 1,
-        },
-      })),
+      recordSpecialUse: () => set((state) => {
+        const missionBattleStats = { ...state.missionBattleStats, specialDay: dateSeed() };
+        return {
+          missionBattleStats,
+          ...deriveMissions({ ...state, missionBattleStats }),
+          statistics: { ...state.statistics, specialsUsed: state.statistics.specialsUsed + 1 },
+        };
+      }),
       
       // Inventory actions
       unlockInventoryItem: (itemId: string) => set((state) => ({
@@ -745,6 +758,11 @@ export const useGameStore = create<GameState>()(
       },
       
       // Mission actions
+      refreshMissions: () => set((state) => deriveMissions(state)),
+      recordMissionVictory: (hero, result) => set((state) => {
+        const missionBattleStats = countMissionVictory(state.missionBattleStats, hero, result);
+        return { missionBattleStats, ...deriveMissions({ ...state, missionBattleStats }) };
+      }),
       getAvailableMissions: () => {
         const state = get();
         return getAvailableMissions(
@@ -845,7 +863,8 @@ export const useGameStore = create<GameState>()(
       claimMissionReward: (missionId: string) => set((state) => {
         const missionProgress = state.missions[missionId];
         const mission = MISSIONS.find(m => m.id === missionId);
-        if (!missionProgress || !missionProgress.completed || missionProgress.claimed || !mission) return state;
+        if (!missionProgress || !missionProgress.completed || missionProgress.claimed || !mission ||
+            (mission.isRepeatable && missionProgress.day !== dateSeed())) return state;
         
         // Grant rewards via dispatcher
         const rewards: Reward[] = mission.rewards.map(r => ({
@@ -2068,6 +2087,7 @@ resetCodexProgress: () => set({
       resetProgress: () => set({
         ...DEFAULT_V2_STATE,
         rewardedCampaignBattles: [],
+        missionBattleStats: EMPTY_MISSION_BATTLES,
         selectedCharacterId: null,
         unlockedLevels: INITIAL_UNLOCKED,
         completedLevels: {},

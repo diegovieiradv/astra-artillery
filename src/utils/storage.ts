@@ -9,6 +9,7 @@ import { createDefaultAstraCoreState } from '@/game/data/astraCores';
 import { createDefaultTerrainState } from '@/game/data/terrain';
 import { createDefaultMobileState } from '@/game/data/mobileValidation';
 import { createDefaultTacticalInventory } from '@/game/data/tacticalItems';
+import { EMPTY_MISSION_BATTLES } from '@/game/data/missionProgress';
 import { createDefaultTrainingState } from '@/game/data/trainingMode';
 import { createDefaultPrecisionState } from '@/game/data/precisionChallenge';
 import { createDefaultLocalVersusState } from '@/game/data/localVersus';
@@ -62,6 +63,7 @@ type GameStateData = Omit<GameState,
   | 'getAvailableMissions' | 'getMissionProgress' | 'startMission' | 'updateMissionProgress' | 'completeMission' | 'claimMissionReward' | 'getCompletedMissions'
   | 'checkAchievements' | 'unlockAchievement' | 'getAchievementProgress' | 'getUnlockedAchievements' | 'getAchievementPoints'
   | 'unlockAstraCore' | 'useAstraCoreAbility' | 'getAstraCoreStatus' | 'getUnlockedAstraCores' | 'resetAstraCoreCooldowns'
+  | 'refreshMissions' | 'recordMissionVictory' | 'startTraining' | 'completeTraining' | 'cancelTraining'
   | 'migrateIfNeeded'
 >;
 
@@ -110,6 +112,7 @@ const DEFAULT_V2_STATE: GameStateData = {
   playerLevel: 1,
   characterMastery: createDefaultMasteryState(),
   missions: {},
+  missionBattleStats: EMPTY_MISSION_BATTLES,
   completedMissions: [],
   achievements: createDefaultAchievementState(),
   astraCores: createDefaultAstraCoreState(),
@@ -186,6 +189,7 @@ export function migrateV1toV2(v1Data: SaveDataV1): SaveDataV2 {
       playerLevel: 1,
       characterMastery: createDefaultMasteryState(),
       missions: {},
+      missionBattleStats: EMPTY_MISSION_BATTLES,
       completedMissions: [],
       achievements: createDefaultAchievementState(),
       astraCores: createDefaultAstraCoreState(),

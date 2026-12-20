@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import * as Phaser from 'phaser';
 import { createGameConfig } from '@/game/config/phaser';
+import type { ModeRules } from '@/game/data/offlineModes';
 import type { BattleEndEvent } from '@/types/battle';
 import { LEVELS } from '@/game/data/levels';
 import { getBossArchetype } from '@/game/systems/BossSystem';
@@ -20,6 +21,8 @@ interface UsePhaserGameOptions {
   playerCharacterId?: string;
   cpuCharacterId?: string;
   levelId?: string;
+  modeRules?: ModeRules;
+  enabled?: boolean;
   difficulty?: 'easy' | 'normal' | 'hard';
 }
 
@@ -41,6 +44,8 @@ export function usePhaserGame({
   cpuCharacterId = 'luna',
   levelId = 'arena_1',
   difficulty = 'normal',
+  modeRules,
+  enabled = true,
 }: UsePhaserGameOptions) {
   const gameRef = useRef<Phaser.Game | null>(null);
   const [status, setStatus] = useState<PhaserGameStatus>('idle');
@@ -64,7 +69,7 @@ export function usePhaserGame({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || !enabled) return;
 
     let engine: Phaser.Game | undefined;
     let active = true;
@@ -112,7 +117,7 @@ export function usePhaserGame({
       // Preserve Phaser's core plugins for a subsequent battle.
       engine?.destroy(true, false);
     };
-  }, [containerRef, levelId]);
+  }, [containerRef, levelId, enabled]);
 
   const setMobileInput = useCallback((input: Partial<MobileInputState>) => {
     mobileInputRef.current = { ...mobileInputRef.current, ...input };
@@ -136,7 +141,7 @@ export function usePhaserGame({
     const game = gameRef.current;
     if (!game) return;
 
-    const boss = LEVELS.find((stage) => stage.arenaId === levelId)?.bossConfig;
+    const boss = modeRules ? undefined : LEVELS.find((stage) => stage.arenaId === levelId)?.bossConfig;
     const spriteIds = [playerCharacterId, cpuCharacterId, ...(boss ? [getBossArchetype(boss.characterId).id] : [])];
     await Promise.all([...new Set(spriteIds)].map((id) => {
       const key = `char_${id}`;
@@ -164,11 +169,11 @@ export function usePhaserGame({
     if (battleScene && battleScene.scene.isSleeping()) {
       battleScene.scene.wake();
     } else if (battleScene && battleScene.scene.isActive()) {
-      battleScene.events.emit('restart-battle', { levelId, difficulty });
+      battleScene.events.emit('restart-battle', { levelId, difficulty, modeRules });
     } else {
-      game.scene.start('BattleScene', { levelId, difficulty, playerCharacterId, cpuCharacterId });
+      game.scene.start('BattleScene', { levelId, difficulty, playerCharacterId, cpuCharacterId, modeRules });
     }
-  }, [playerCharacterId, cpuCharacterId, levelId, difficulty]);
+  }, [playerCharacterId, cpuCharacterId, levelId, difficulty, modeRules]);
 
   const startWorldMap = useCallback((data: { unlockedLevels: string[]; completedLevels: Record<string, { stars: number; bestTurns: number; bestDamage: number }>; currentLevelId?: string }) => {
     const game = gameRef.current;

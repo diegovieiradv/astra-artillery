@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
+import { missionAvailable, missionObjectiveKey, missionObjectiveTarget } from '@/game/data/missionProgress';
 import { MISSIONS, MISSION_CATEGORIES, MissionConfig, MissionProgress } from '@/game/data/missions';
 import { LEVELS, type RegionId } from '@/game/data/levels';
 import { CHARACTERS } from '@/game/characters/registry';
@@ -16,6 +17,7 @@ const REGION_LABELS: Record<RegionId, string> = {
 };
 
 export default function MissionsPage() {
+  const gameState = useGameStore();
   const {
     playerLevel,
     unlockedLevels,
@@ -23,8 +25,8 @@ export default function MissionsPage() {
     characterMastery,
     missions,
     completedMissions,
-    claimMissionReward,
-  } = useGameStore();
+    claimMissionReward, refreshMissions,
+  } = gameState;
 
   const [mounted, setMounted] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -32,7 +34,12 @@ export default function MissionsPage() {
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    refreshMissions();
+    setMounted(true);
+    const refresh = window.setInterval(refreshMissions, 60_000);
+    return () => window.clearInterval(refresh);
+  }, [refreshMissions]);
   useEffect(() => {
     if (!selectedMission) return;
     lastFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -55,7 +62,7 @@ export default function MissionsPage() {
 
   const lockLabel = (mission: MissionConfig) => {
     const requirement = mission.unlockRequirement;
-    if (!requirement || completedMissions.includes(mission.id)) return '';
+    if (!requirement || completedMissions.includes(mission.id) || missionAvailable(mission, gameState)) return '';
     const value = String(requirement.value);
     switch (requirement.type) {
       case 'level': return playerLevel >= Number(value) ? '' : `Nível ${value}`;
@@ -226,8 +233,8 @@ export default function MissionsPage() {
                   <h3>Objetivos</h3>
                   {selectedMission.objectives.map((obj, i) => {
                     const progress = getProgress(selectedMission);
-                    const current = progress?.currentProgress?.[obj.type] || 0;
-                    const target = Number(obj.count || obj.target || 1);
+                    const current = progress?.currentProgress?.[missionObjectiveKey(obj)] || 0;
+                    const target = missionObjectiveTarget(obj);
                     return (
                       <div key={i} className={styles.objective}>
                         <span className={styles.objectiveIcon}>

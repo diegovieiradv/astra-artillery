@@ -37,6 +37,7 @@ export interface TranslationKeys {
     sandbox: string;
     daily: string;
     tournament: string;
+    online: string;
     loadouts: string;
     missions: string;
     profile: string;
@@ -341,7 +342,7 @@ const translations: Record<Locale, TranslationKeys> = {
     nav: {
       home: 'Início', map: 'Mapa', characters: 'Personagens', workshop: 'Oficina',
       arsenal: 'Arsenal', training: 'Treino', sandbox: 'Sandbox', daily: 'Desafio Diário',
-      tournament: 'Torneio', loadouts: 'Equipe', missions: 'Missões', profile: 'Perfil',
+      online: 'Duelo online', tournament: 'Torneio', loadouts: 'Equipe', missions: 'Missões', profile: 'Perfil',
       howToPlay: 'Como Jogar', settings: 'Configurações',
     },
     home: {
@@ -513,7 +514,7 @@ const translations: Record<Locale, TranslationKeys> = {
     nav: {
       home: 'Home', map: 'Map', characters: 'Characters', workshop: 'Workshop',
       arsenal: 'Arsenal', training: 'Training', sandbox: 'Sandbox', daily: 'Daily Challenge',
-      tournament: 'Tournament', loadouts: 'Loadout', missions: 'Missions', profile: 'Profile',
+      online: 'Online duel', tournament: 'Tournament', loadouts: 'Loadout', missions: 'Missions', profile: 'Profile',
       howToPlay: 'How to Play', settings: 'Settings',
     },
     home: {
@@ -683,7 +684,7 @@ const translations: Record<Locale, TranslationKeys> = {
     nav: {
       home: 'Inicio', map: 'Mapa', characters: 'Personajes', workshop: 'Taller',
       arsenal: 'Arsenal', training: 'Entrenamiento', sandbox: 'Sandbox', daily: 'Desafío Diario',
-      tournament: 'Torneo', loadouts: 'Equipamiento', missions: 'Misiones', profile: 'Perfil',
+      online: 'Duelo en línea', tournament: 'Torneo', loadouts: 'Equipamiento', missions: 'Misiones', profile: 'Perfil',
       howToPlay: 'Cómo Jugar', settings: 'Ajustes',
     },
     home: {

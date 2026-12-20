@@ -70,12 +70,13 @@ const LEVEL_IDS = [
 
 export function getDailyChallenge(date?: Date): DailyChallenge {
   const seed = dateSeed(date);
+  const dateText = `${String(seed).slice(0, 4)}-${String(seed).slice(4, 6)}-${String(seed).slice(6, 8)}`;
   const rng = seededRandom(seed);
   const template = DAILY_CHALLENGE_TEMPLATES[Math.floor(rng() * DAILY_CHALLENGE_TEMPLATES.length)];
   const levelId = LEVEL_IDS[Math.floor(rng() * LEVEL_IDS.length)];
   return {
-    id: `daily-${date ? date.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10)}`,
-    date: (date || new Date()).toISOString().slice(0, 10),
+    id: `daily-${dateText}`,
+    date: dateText,
     title: template.title,
     description: template.description,
     levelId,

@@ -3,7 +3,7 @@ import { expect as baseExpect, test } from '@playwright/test';
 const expect = baseExpect.configure({ timeout: 30_000 });
 const routes = [
   '/', '/map', '/characters', '/workshop', '/arsenal', '/training', '/sandbox',
-  '/daily', '/tournament', '/loadouts', '/missions', '/profile', '/how-to-play', '/settings',
+  '/online', '/daily', '/tournament', '/loadouts', '/missions', '/profile', '/how-to-play', '/settings',
 ];
 const screens = [
   { name: 'computador', viewport: { width: 1360, height: 860 }, touch: false },
@@ -11,7 +11,7 @@ const screens = [
 ];
 
 for (const device of screens) {
-  test(`menu mostra as 14 opções e fecha corretamente no ${device.name}`, async ({ browser, baseURL }) => {
+  test(`menu mostra as 15 opções e fecha corretamente no ${device.name}`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({
       baseURL, viewport: device.viewport, hasTouch: device.touch,
       isMobile: device.touch, locale: 'pt-BR', reducedMotion: 'reduce', serviceWorkers: 'block',

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { OnlineProfile } from '@/components/game/OnlineProfile';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
 import { getAllCharacters } from '@/game/characters/registry';
@@ -129,6 +130,7 @@ export default function ProfilePage() {
       </nav>
 
       <main className={styles.main}>
+        <p><OnlineProfile /></p>
         {activeTab === 'stats' && (
           <>
         <section className={styles.section} aria-labelledby="profile-header">

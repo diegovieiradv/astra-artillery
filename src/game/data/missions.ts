@@ -402,6 +402,7 @@ export function getAvailableMissions(completedMissions: string[], playerLevel: n
 }
 
 export interface MissionProgress {
+  day?: number;
   missionId: string;
   currentProgress: Record<string, number>;
   completed: boolean;

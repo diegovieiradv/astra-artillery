@@ -57,6 +57,9 @@
   z-index: 10;
 }
 
+.onlineProfile { margin-top: .75rem; text-align: center; width: max-content; max-width: 80vw; font-size: clamp(.73rem, 2.5vw, .92rem); font-weight: 850; }
+.onlineProfile a { display: inline-block; border-radius: .5rem; background: #251024eb; padding: .3rem .65rem; color: #ffe6ad; }
+
 .btnPlay {
   display: inline-flex; align-items: center; justify-content: center;
   gap: clamp(6px, 1.2vw, 14px);

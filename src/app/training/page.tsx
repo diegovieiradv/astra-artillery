@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { CHARACTERS } from '@/game/characters/registry';
+import { saveModeBattle } from '@/game/data/offlineModes';
 import { useGameStore } from '@/stores/gameStore';
 import { TRAINING_MODES, type TrainingModeConfig } from '@/game/data/trainingMode';
 import styles from './page.module.css';
@@ -21,6 +24,22 @@ const DIFFICULTIES: Record<string, string> = {
 
 function ModeDetails({ mode, close }: { mode: TrainingModeConfig; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const router = useRouter();
+  const [error, setError] = useState('');
+  const start = () => {
+    const state = useGameStore.getState();
+    const playerId = state.selectedCharacterId && Object.hasOwn(CHARACTERS, state.selectedCharacterId)
+      ? state.selectedCharacterId : 'kai';
+    const difficulty = mode.difficulty === 'beginner' ? 'easy' : mode.difficulty === 'intermediate' ? 'normal' : 'hard';
+    if (!saveModeBattle({ playerId, cpuId: playerId === 'luna' ? 'kai' : 'luna', levelId: 'arena_1', difficulty,
+      mode: { kind: 'training', exercise: mode.id } })) {
+      setError('Não foi possível salvar a configuração neste navegador.');
+      return;
+    }
+    state.startTraining(mode.id);
+    dismiss();
+    router.push('/game?mode=training');
+  };
   useEffect(() => {
     const item = dialog.current;
     item?.showModal();
@@ -42,7 +61,7 @@ function ModeDetails({ mode, close }: { mode: TrainingModeConfig; close: () => v
       <section>
         <h3>Objetivos</h3>
         <ul className={styles.objectives}>
-          {mode.objectives.map((obj) => <li key={obj.id}>{obj.description}{obj.optional && <small> · Opcional</small>}</li>)}
+          {mode.objectives.filter(obj => !obj.optional).map((obj) => <li key={obj.id}>{obj.description}{obj.optional && <small> · Opcional</small>}</li>)}
         </ul>
       </section>
       <section>
@@ -53,10 +72,11 @@ function ModeDetails({ mode, close }: { mode: TrainingModeConfig; close: () => v
           ))}
         </ul>
       </section>
-      <p className={styles.integration}>A integração dos exercícios com a arena ainda está em desenvolvimento.</p>
+      <p className={styles.integration}>As recompensas são entregues na primeira conclusão. O progresso da campanha não é alterado.</p>
+      {error && <p role="alert">{error}</p>}
       <footer className={styles.actions}>
         <button autoFocus className="astra-button astra-button-light" type="button" onClick={dismiss}>Fechar</button>
-        <Link href={`/game?mode=training&level=${mode.id}`} className="astra-button" onClick={dismiss}>Iniciar treino</Link>
+        <button type="button" className="astra-button" onClick={start}>Iniciar treino</button>
       </footer>
     </dialog>
   );
@@ -109,7 +129,7 @@ export default function TrainingPage() {
                       </span>
                       <strong>{mode.name}</strong>
                       <span className={styles.description}>{mode.description}</span>
-                      <span className={styles.meta}>{mode.duration} min · {mode.objectives.length} objetivos</span>
+                      <span className={styles.meta}>~{mode.duration} min · {mode.objectives.filter(objective => !objective.optional).length} metas</span>
                       {!unlocked ? <span className={styles.locked}>Bloqueado · Nível {mode.unlockRequirement?.value}</span>
                         : complete && <span className={styles.completed}>✓ Concluído</span>}
                     </button>

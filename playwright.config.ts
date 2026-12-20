@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const E2E_PORT = 3100;
+const E2E_PORT = Number(process.env.ASTRA_E2E_PORT ?? 3100);
+const production = process.env.ASTRA_E2E_PRODUCTION === '1';
 
 export default defineConfig({
   testDir: './tests',
@@ -26,12 +27,13 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run dev -- --hostname 127.0.0.1 --port ${E2E_PORT}`,
+    command: production ? `npm run start -- --hostname 127.0.0.1 --port ${E2E_PORT}` : `npm run dev -- --hostname 127.0.0.1 --port ${E2E_PORT}`,
     url: `http://127.0.0.1:${E2E_PORT}`,
     reuseExistingServer: false,
     timeout: 180000,
     env: {
       NEXT_DISABLE_DEV_OVERLAY: '1',
+      ...(production ? { ASTRA_ONLINE_LOCAL_TEST: '1' } : {}),
     },
   },
 });

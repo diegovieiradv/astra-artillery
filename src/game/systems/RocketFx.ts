@@ -1,8 +1,9 @@
 import type * as Phaser from 'phaser';
+import type { WorkshopFxPalette } from '../presentation/workshopCosmetics';
 
-type Smoke = { x: number; y: number; born: number; size: number; driftX: number; driftY: number; exhaust: boolean };
+type Smoke = { x: number; y: number; born: number; size: number; driftX: number; driftY: number; exhaust: boolean; palette?: WorkshopFxPalette };
 type Flare = { x: number; y: number; born: number; bearing: number };
-type Burst = { x: number; y: number; born: number; radius: number; phase: number; terrain: boolean; limited: boolean };
+type Burst = { x: number; y: number; born: number; radius: number; phase: number; terrain: boolean; limited: boolean; palette?: WorkshopFxPalette };
 
 const TAU = Math.PI * 2;
 const MAX_PUFFS = 34;
@@ -20,6 +21,7 @@ export class RocketFx {
   private lastX = 0;
   private lastY = 0;
   private phase = 0;
+  private trailPalette?: WorkshopFxPalette;
   private readonly behind: Phaser.GameObjects.Graphics;
   private readonly inFront: Phaser.GameObjects.Graphics;
 
@@ -32,7 +34,8 @@ export class RocketFx {
     return this.scene.registry.get('reducedBattleFx') === true || this.scene.registry.get('battleParticles') === false;
   }
 
-  launch(x: number, y: number, bearing: number, now: number): void {
+  launch(x: number, y: number, bearing: number, now: number, palette?: WorkshopFxPalette): void {
+    this.trailPalette = palette;
     this.emittedAt = -Infinity;
     this.phase = (this.phase + .618) % 1;
     this.flares.push({ x, y, bearing, born: now });
@@ -43,7 +46,7 @@ export class RocketFx {
         this.pushPuff({
           x: x - Math.cos(bearing) * along + Math.sin(bearing) * (i % 2 ? 11 : -8),
           y: y - Math.sin(bearing) * along, born: now - i * 27, size: 11 + along / 3,
-          driftX: -Math.cos(bearing) * (15 + i * 3), driftY: -13 - i * 2, exhaust: true,
+          driftX: -Math.cos(bearing) * (15 + i * 3), driftY: -13 - i * 2, exhaust: true, palette: this.trailPalette,
         });
       }
     }
@@ -64,17 +67,17 @@ export class RocketFx {
       born: now, size: 10 + scale * 3,
       driftX: -Math.cos(bearing) * 17 + swirl * 10,
       driftY: -13 - Math.sin(bearing) * 10,
-      exhaust: true,
+      exhaust: true, palette: this.trailPalette,
     });
     this.lastX = tx;
     this.lastY = ty;
     this.emittedAt = now;
   }
 
-  impact(x: number, y: number, now: number, kind: 'terrain' | 'hit' | 'heavy' | 'miss'): void {
+  impact(x: number, y: number, now: number, kind: 'terrain' | 'hit' | 'heavy' | 'miss', palette?: WorkshopFxPalette): void {
     const radius = kind === 'heavy' ? 165 : kind === 'terrain' ? 132 : kind === 'hit' ? 145 : 108;
     const limited = this.limited;
-    this.bursts.push({ x, y, born: now, radius: limited ? radius * .77 : radius, phase: this.phase, terrain: kind === 'terrain', limited });
+    this.bursts.push({ x, y, born: now, radius: limited ? radius * .77 : radius, phase: this.phase, terrain: kind === 'terrain', limited, palette });
     if (this.bursts.length > 3) this.bursts.shift();
     if (limited) return;
     for (let i = 0; i < 9; i++) {
@@ -84,7 +87,7 @@ export class RocketFx {
         x: x + Math.cos(angle) * d,
         y: y + Math.sin(angle) * d * .5,
         born: now + i * 11, size: 15 + (i % 4) * 3,
-        driftX: Math.cos(angle) * 57, driftY: -29 + Math.sin(angle) * 19, exhaust: false,
+        driftX: Math.cos(angle) * 57, driftY: -29 + Math.sin(angle) * 19, exhaust: false, palette,
       });
     }
   }
@@ -114,9 +117,9 @@ export class RocketFx {
     const size = puff.size * (0.62 + t * 1.55);
     const opacity = (1 - t) ** 1.55 * (puff.exhaust ? .7 : .56);
     const g = this.behind;
-    g.fillStyle(0x413b59, opacity * .67).fillEllipse(x + 1, y + 3, size * 2.13, size * 1.56);
-    g.fillStyle(puff.exhaust ? 0xc7c5d7 : 0xbf9ca0, opacity).fillEllipse(x, y, size * 1.98, size * 1.5);
-    g.fillStyle(0xfff2dc, opacity * .82).fillEllipse(x - size * .24, y - size * .31, size * 1.32, size * 1.07);
+    g.fillStyle(puff.palette?.edge ?? 0x413b59, opacity * .67).fillEllipse(x + 1, y + 3, size * 2.13, size * 1.56);
+    g.fillStyle(puff.palette?.main ?? (puff.exhaust ? 0xc7c5d7 : 0xbf9ca0), opacity).fillEllipse(x, y, size * 1.98, size * 1.5);
+    g.fillStyle(puff.palette?.light ?? 0xfff2dc, opacity * .82).fillEllipse(x - size * .24, y - size * .31, size * 1.32, size * 1.07);
     g.fillStyle(0x9c8fae, opacity * .66).fillCircle(x + size * .48, y + size * .05, size * .51);
     if (puff.exhaust && age < 165) {
       g.fillStyle(0xffaa57, .72 * (1 - age / 165)).fillCircle(x + size * .14, y - 2, size * .29);
@@ -156,7 +159,7 @@ export class RocketFx {
     const a = 1 - t;
     const g = this.inFront;
     const ring = b.radius * (.16 + grow * .84);
-    const color = b.terrain ? 0xffc178 : 0xffbb62;
+    const color = b.palette?.light ?? (b.terrain ? 0xffc178 : 0xffbb62);
     if (age > 28) {
       g.lineStyle(8 * a + 2, 0x56354e, a * .54).strokeCircle(b.x, b.y, ring);
       g.lineStyle(4 * a + 1, color, a * .87).strokeCircle(b.x, b.y, ring - 1);
@@ -170,17 +173,17 @@ export class RocketFx {
       const y = b.y + Math.sin(angle) * cloud * .61 - grow * 18;
       const radius = cloud * (.26 + (i % 3) * .055);
       const alpha = a * (i % 2 ? .84 : .76);
-      g.fillStyle(0x62364f, alpha * .82).fillCircle(x + 3, y + 4, radius + 3);
-      g.fillStyle(i % 2 ? 0xf28c55 : 0xe66a4f, alpha).fillCircle(x, y, radius);
-      g.fillStyle(0xffbe70, alpha * .8).fillCircle(x - radius * .18, y - radius * .2, radius * .71);
+      g.fillStyle(b.palette?.edge ?? 0x62364f, alpha * .82).fillCircle(x + 3, y + 4, radius + 3);
+      g.fillStyle(b.palette?.main ?? (i % 2 ? 0xf28c55 : 0xe66a4f), alpha).fillCircle(x, y, radius);
+      g.fillStyle(b.palette?.light ?? 0xffbe70, alpha * .8).fillCircle(x - radius * .18, y - radius * .2, radius * .71);
     }
 
     if (t < .61) {
       const alpha = 1 - t / .61;
       this.star(g, b.x, b.y - 8, b.radius * (.29 + grow * .37), 9, .58, b.phase,
-        0xffbc55, 0x9b5060, alpha);
+        b.palette?.main ?? 0xffbc55, b.palette?.edge ?? 0x9b5060, alpha);
       this.star(g, b.x, b.y - 7, b.radius * (.15 + grow * .23), 7, .46, b.phase + .13,
-        0xfff0b0, 0xffdf91, alpha);
+        b.palette?.light ?? 0xfff0b0, b.palette?.main ?? 0xffdf91, alpha);
     }
 
     if (!b.limited) {

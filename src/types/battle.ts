@@ -117,6 +117,9 @@ export interface BattleEndEvent {
   turnsPlayed: number;
   playerDamageDealt: number;
   cpuDamageDealt: number;
+  shots?: import('../game/data/offlineModes').ModeShot[];
+  remainingHpPercent?: number;
+  elapsedSeconds?: number;
 }
 
 export interface BattleResultData {

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { warmSelectionArt } from './characters/selectionAssets';
 import { IllustratedLoading } from '@/components/loading/IllustratedLoading';
+import { OnlineProfile } from '@/components/game/OnlineProfile';
 import { InstallAstra } from '@/components/ui/InstallAstra';
 import { useGameStore } from '@/stores/gameStore';
 import { audioManager } from '@/utils/audio';
@@ -108,6 +109,7 @@ export default function HomePage() {
         >
           {t('common.play').toUpperCase()}
         </Link>
+        <div className={styles.onlineProfile}><OnlineProfile /></div>
         </main>
       </div>
 

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getAllCharacters } from '@/game/characters/registry';
-import { useBattleStore } from '@/stores/gameStore';
+import { saveModeBattle, SANDBOX_PROJECTILES } from '@/game/data/offlineModes';
 import styles from './page.module.css';
 
 const WIND_OPTIONS = [
@@ -16,11 +16,11 @@ const WIND_OPTIONS = [
 ];
 
 const DIFFICULTY_OPTIONS = ['easy', 'normal', 'hard'] as const;
-const PROJECTILE_OPTIONS = ['normal', 'piercing', 'bouncing', 'cluster'] as const;
+const labels = { normal: 'Normal', piercing_shot: 'Perfurante', bounce_shot: 'Saltitante', cluster_shot: 'Fragmentado' };
 
 export default function SandboxPage() {
   const router = useRouter();
-  const { setBattleConfig } = useBattleStore();
+  const [error, setError] = useState('');
   const characters = getAllCharacters();
 
   const [playerId, setPlayerId] = useState('kai');
@@ -28,19 +28,16 @@ export default function SandboxPage() {
   const [windSpeed, setWindSpeed] = useState(0.3);
   const [windDirection, setWindDirection] = useState(1);
   const [difficulty, setDifficulty] = useState<'easy' | 'normal' | 'hard'>('normal');
-  const [projectile, setProjectile] = useState<string>('normal');
+  const [projectile, setProjectile] = useState<(typeof SANDBOX_PROJECTILES)[number]>('normal');
   const [showTrajectory, setShowTrajectory] = useState(true);
 
   const handleStart = () => {
-    const player = characters.find(c => c.id === playerId)!;
-    const enemy = characters.find(c => c.id === enemyId)!;
-    setBattleConfig({
-      playerCharacter: player,
-      cpuCharacter: enemy,
-      levelId: 'arena_1',
-      difficulty,
-    });
-    router.push('/game?sandbox=1');
+    if (!saveModeBattle({ playerId, cpuId: enemyId, levelId: 'arena_1', difficulty,
+      mode: { kind: 'sandbox', projectile, trajectory: showTrajectory, wind: windSpeed * windDirection * 5 } })) {
+      setError('Não foi possível salvar a configuração neste navegador.');
+      return;
+    }
+    router.push('/game?mode=sandbox');
   };
 
   return (
@@ -135,13 +132,13 @@ export default function SandboxPage() {
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>Projétil</h2>
             <div className={styles.optionRow} role="group" aria-label="Tipo de projétil">
-              {PROJECTILE_OPTIONS.map((p) => (
+              {SANDBOX_PROJECTILES.map((p) => (
                 <button
                   key={p}
                   type="button" className={styles.optBtn} aria-pressed={projectile === p}
                   onClick={() => setProjectile(p)}
                 >
-                  {p === 'normal' ? 'Normal' : p === 'piercing' ? 'Perfurante' : p === 'bouncing' ? 'Saltitante' : 'Explosivo'}
+                  {labels[p]}
                 </button>
               ))}
             </div>
@@ -160,7 +157,8 @@ export default function SandboxPage() {
           </section>
         </div>
 
-        <p className={styles.notice}>Neste modo, a arena já recebe os personagens e a dificuldade. Vento, projétil e prévia da trajetória ainda não alteram o duelo.</p>
+        <p className={styles.notice}>O duelo usa suas escolhas de heróis, dificuldade, vento, projétil e prévia da trajetória. Seu progresso da campanha não é alterado.</p>
+        {error && <p role="alert">{error}</p>}
         <footer className={styles.actions}>
           <button type="button" className="astra-button" onClick={handleStart}>Iniciar Sandbox</button>
         </footer>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, useCallback, type Ref } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useCallback, type Ref } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePhaserGame } from '@/hooks/usePhaserGame';
 import { useGameStore, useBattleStore } from '@/stores/gameStore';
@@ -20,6 +20,13 @@ import { BATTLE_HEALTH_EVENT, type BattleEndEvent, type BattleHealthSnapshot } f
 import { getArena } from '@/game/maps/arenas';
 import { ArenaAmbience } from '@/components/game/ArenaAmbience';
 import { arenaArtworkUrl } from '@/game/presentation/arenaArtwork';
+import { GAME_EVENTS } from '@/game/config/phaser';
+import { dailyFor, DAILY_REWARD, fulfillsDaily, getTournament, advanceTournament, saveTournament,
+  loadModeBattle, modeRules, MODE_RETURN, MODE_TITLES } from '@/game/data/offlineModes';
+import { getXpReward } from '@/game/data/playerLevels';
+import { getMasteryXpReward } from '@/game/data/characterMastery';
+import { getTrainingMode } from '@/game/data/trainingMode';
+import { earnMedal } from '@/game/data/ranking';
 import { getRandomWeather } from '@/game/data/weather';
 import { audioManager, vibrationManager } from '@/utils/audio';
 import { useArenaMusic } from '@/hooks/useArenaMusic';
@@ -41,12 +48,15 @@ type ResultsPosterProps = {
   reduceMotion: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   onMap: () => void;
+  onRetry?: () => void;
+  modeName?: string;
+  modeNote?: string;
   onCharacters: () => void;
 };
 
 export function BattleResultsPoster({
   winner, turns, damageDealt, damageTaken, creditsEarned = 0, opponent, stageNumber, stageName, finalStage,
-  backdrop, reduceMotion, headingRef, onMap, onCharacters,
+  backdrop, reduceMotion, headingRef, onMap, onCharacters, onRetry, modeName, modeNote,
 }: ResultsPosterProps) {
   const heading = useId();
   const publishedWin = winner === 'player';
@@ -64,7 +74,7 @@ export function BattleResultsPoster({
       {backdrop && <img className={styles.resultsBackdrop} src={backdrop} alt="" draggable={false} />}
       <article className={styles.resultsCard} aria-label="Resultado da batalha">
         <header className={styles.posterRibbon}>
-          <span aria-hidden="true">✦</span> Diário de expedição <span aria-hidden="true">✦</span>
+          <span aria-hidden="true">✦</span> {modeName ?? 'Diário de expedição'} <span aria-hidden="true">✦</span>
         </header>
         <div className={styles.posterBody}>
           <div className={styles.posterSide}>
@@ -113,8 +123,8 @@ export function BattleResultsPoster({
             <p className={styles.resultStage}>{stage}</p>
             <h1 ref={headingRef} id={heading} tabIndex={-1} className={styles.resultTitle}>{resultTitle}</h1>
             <p className={styles.resultSubtitle}>
-              {publishedWin ? `Você derrotou ${opponent} em ${turns} ${turns === 1 ? 'turno' : 'turnos'}!`
-                : draw ? 'A partida terminou empatada.' : `${opponent} foi mais forte desta vez.`}
+              {modeNote ?? (publishedWin ? `Você derrotou ${opponent} em ${turns} ${turns === 1 ? 'turno' : 'turnos'}!`
+                : draw ? 'A partida terminou empatada.' : `${opponent} foi mais forte desta vez.`)}
             </p>
             {publishedWin && creditsEarned > 0 && <p>+{creditsEarned.toLocaleString('pt-BR')} créditos Astra</p>}
             <dl className={styles.stats}>
@@ -129,11 +139,11 @@ export function BattleResultsPoster({
         </div>
         <footer className={styles.actions}>
           <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={onMap}>
-            {publishedWin && !finalStage ? 'Próxima fase' : 'Voltar ao mapa'} <span aria-hidden="true">→</span>
+            {modeName ? `Voltar: ${modeName}` : publishedWin && !finalStage ? 'Próxima fase' : 'Voltar ao mapa'} <span aria-hidden="true">→</span>
           </button>
-          <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onCharacters}>
-            Mudar personagem
-          </button>
+          {(!modeName || onRetry) && <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry ?? onCharacters}>
+            {modeName ? 'Jogar novamente' : 'Mudar personagem'}
+          </button>}
         </footer>
       </article>
     </main>
@@ -142,7 +152,23 @@ export function BattleResultsPoster({
 
 export default function GameClient() {
   const router = useRouter();
-  const { playerCharacter, cpuCharacter, levelId, difficulty, battleResult, setBattleResult, resetBattle, setBattleConfig } = useBattleStore();
+  const battle = useBattleStore();
+  const { battleResult, setBattleResult, resetBattle, setBattleConfig } = battle;
+  const [modeKind] = useState(() => {
+    const query = new URLSearchParams(window.location.search);
+    return query.get('mode') || (['daily', 'tournament', 'sandbox'].find(key => query.has(key)) ?? null);
+  });
+  const [modeBattle] = useState(() => modeKind ? loadModeBattle(modeKind) : null);
+  const mode = modeBattle?.mode ?? null;
+  const rules = useMemo(() => modeRules(mode), [mode]);
+  const modeName = mode ? MODE_TITLES[mode.kind] : undefined;
+  const modeReturn = mode ? MODE_RETURN[mode.kind] : '/map';
+  const playerCharacter = modeBattle ? CHARACTERS[modeBattle.playerId] : battle.playerCharacter;
+  const cpuCharacter = modeBattle ? CHARACTERS[modeBattle.cpuId] : battle.cpuCharacter;
+  const levelId = modeBattle?.levelId ?? battle.levelId;
+  const difficulty = modeBattle?.difficulty ?? battle.difficulty;
+  const [modeNote, setModeNote] = useState<string>();
+  const [wind, setWind] = useState(0);
   const { settings, completeCampaignBattle } = useGameStore();
   const handledResults = useRef(new Set<string>());
   const [creditsEarned, setCreditsEarned] = useState(0);
@@ -188,6 +214,52 @@ export default function GameClient() {
       handledResults.current.add(result.battleId);
       setResult(result);
       const isPlayerWin = result.winner === 'player';
+      if (mode) {
+        const state = useGameStore.getState();
+        if (mode.kind === 'daily') {
+          const challenge = dailyFor(mode.date);
+          let earned = false;
+          if (challenge && fulfillsDaily(challenge, result)) {
+            try {
+              const key = `daily-completed-${mode.date}`;
+              if (!localStorage.getItem(key)) {
+                localStorage.setItem(key, result.battleId);
+                state.earnCurrency(DAILY_REWARD);
+                earnMedal('daily_complete');
+                setCreditsEarned(DAILY_REWARD);
+              }
+              earned = true;
+            } catch { setModeNote('Não foi possível salvar o desafio neste navegador.'); }
+          }
+          if (earned) setModeNote('Meta diária cumprida!');
+          else if (!challenge || !fulfillsDaily(challenge, result)) setModeNote('Meta diária não atingida. Você pode tentar de novo.');
+        } else if (mode.kind === 'tournament') {
+          const run = getTournament();
+          const next = run?.id === mode.runId ? advanceTournament(run, mode.round, result.winner) : null;
+          if (next && next !== run && saveTournament(next)) {
+            setModeNote(next.status === 'champion' ? 'Você venceu o torneio!' :
+              next.status === 'eliminated' ? 'Você foi eliminado da chave.' : 'Você avançou de rodada!');
+          } else if (result.winner === 'draw') setModeNote('Empate. Volte à chave para repetir o confronto.');
+          else setModeNote('Este confronto não está mais ativo na chave atual.');
+        } else if (mode.kind === 'training') {
+          const exercise = getTrainingMode(mode.exercise);
+          const shots = result.shots ?? [];
+          if (exercise && isPlayerWin) {
+            const first = !state.training.completedModes.includes(exercise.id);
+            state.completeTraining(exercise.id, { shots: shots.length, hits: shots.filter(shot => shot.hit).length,
+              time: result.elapsedSeconds ?? 0, damage: result.playerDamageDealt });
+            let credits = 0;
+            if (first) for (const reward of exercise.rewards) {
+              if (reward.type === 'currency') { state.earnCurrency(reward.value); credits += reward.value; }
+              if (reward.type === 'xp') state.earnXp(reward.value);
+              if (reward.type === 'mastery') state.earnCharacterXp(reward.target ?? playerCharacter?.id ?? 'kai', reward.value);
+            }
+            setCreditsEarned(credits);
+            setModeNote(`Exercício concluído: ${exercise.name}.`);
+          }
+        }
+        return;
+      }
       setBattleResult(isPlayerWin ? 'player_win' : result.winner === 'draw' ? 'draw' : 'cpu_win');
       if (isPlayerWin) {
         resetMissStreak();
@@ -199,13 +271,24 @@ export default function GameClient() {
         if (levelId === CAMPAIGN_FINAL_LEVEL && !isCampaignSceneSeen(CAMPAIGN_ENDING.id)) {
           setShowEnding(true);
         }
-        setCreditsEarned(completeCampaignBattle(levelId, {
+        const credits = completeCampaignBattle(levelId, {
           battleId: result.battleId,
           damageTaken: result.cpuDamageDealt,
           stars: result.turnsPlayed <= 5 ? 3 : result.turnsPlayed <= 10 ? 2 : 1,
           turns: result.turnsPlayed,
           damage: result.playerDamageDealt,
-        }));
+        });
+        setCreditsEarned(credits);
+        if (credits > 0 && playerCharacter) {
+          const state = useGameStore.getState();
+          const bossWin = Boolean(LEVELS.find(level => level.arenaId === levelId)?.isBoss);
+          const source = bossWin ? 'boss_win' : 'battle_win';
+          const perfect = bossWin ? 'boss_perfect_bonus' : 'battle_perfect_bonus';
+          state.earnXp(getXpReward(source) + (result.cpuDamageDealt === 0 ? getXpReward(perfect) : 0));
+          state.earnCharacterXp(playerCharacter.id, getMasteryXpReward(source) +
+            (result.cpuDamageDealt === 0 ? getMasteryXpReward(perfect) : 0));
+          state.recordMissionVictory(playerCharacter.id, result);
+        }
       }
 
     },
@@ -213,6 +296,8 @@ export default function GameClient() {
     cpuCharacterId: cpuCharacter?.id ?? undefined,
     levelId: levelId ?? undefined,
     difficulty,
+    modeRules: rules,
+    enabled: Boolean(playerCharacter && cpuCharacter),
   });
 
   useEffect(() => {
@@ -229,6 +314,8 @@ export default function GameClient() {
     };
     game.events.once('battle-ready', onBattleReady);
     game.events.on(BATTLE_HEALTH_EVENT, setBattleHealth);
+    const onWind = (event: { wind: number }) => setWind(event.wind);
+    game.events.on(GAME_EVENTS.WIND_CHANGE, onWind);
 
     const onPauseToggle = (data: { paused: boolean }) => {
       setIsPaused(data.paused);
@@ -245,6 +332,7 @@ export default function GameClient() {
     return () => {
       game.events.off('battle-ready', onBattleReady);
       game.events.off(BATTLE_HEALTH_EVENT, setBattleHealth);
+      game.events.off(GAME_EVENTS.WIND_CHANGE, onWind);
       game.events.off('pause-toggle', onPauseToggle);
     };
   }, [isReady, game, startBattle]);
@@ -256,20 +344,21 @@ export default function GameClient() {
     }
   }, [game]);
 
-  const leaveBattle = useCallback((destination: '/map' | '/characters') => {
+  const leaveBattle = useCallback((destination: '/map' | '/characters' | typeof modeReturn) => {
     leaving.current = true;
     leaveBattleFullscreen();
-    try { sessionStorage.removeItem('astra-current-battle'); } catch {}
+    if (mode?.kind === 'training') useGameStore.getState().cancelTraining();
+    try { sessionStorage.removeItem(mode ? 'astra-mode-battle' : 'astra-current-battle'); } catch {}
     resetBattle();
     if (navigator.onLine) router.push(destination);
     else window.location.assign(destination);
-  }, [router, resetBattle]);
+  }, [router, resetBattle, mode]);
 
   const handleQuitPause = useCallback(() => {
     resumeGame();
     setIsPaused(false);
-    leaveBattle('/map');
-  }, [leaveBattle, resumeGame]);
+    leaveBattle(modeReturn);
+  }, [leaveBattle, modeReturn, resumeGame]);
 
   const handleToggleFullscreen = useCallback(async () => {
     if (isFullscreen()) await exitFullscreen();
@@ -290,7 +379,13 @@ export default function GameClient() {
   }, []);
 
   useEffect(() => {
-    if (leaving.current || (playerCharacter && cpuCharacter)) return;
+    if (leaving.current) return;
+    if (modeKind && !modeBattle) {
+      const fallback = Object.hasOwn(MODE_RETURN, modeKind) ? MODE_RETURN[modeKind as keyof typeof MODE_RETURN] : '/';
+      router.replace(fallback);
+      return;
+    }
+    if (playerCharacter && cpuCharacter) return;
     try {
       const saved = JSON.parse(sessionStorage.getItem('astra-current-battle') ?? 'null');
       const player = typeof saved?.playerId === 'string' && Object.hasOwn(CHARACTERS, saved.playerId)
@@ -306,7 +401,7 @@ export default function GameClient() {
     } catch { /* Fall back to selecting a hero again. */ }
     if (navigator.onLine) router.replace('/characters');
     else window.location.replace('/characters');
-  }, [playerCharacter, cpuCharacter, router, setBattleConfig]);
+  }, [playerCharacter, cpuCharacter, router, setBattleConfig, modeBattle, modeKind]);
 
   useEffect(() => {
     if (!battleReady || !arenaArtSettled) return;
@@ -336,7 +431,7 @@ export default function GameClient() {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }, [game, settings.showDamageNumbers, settings.particles, settings.screenFlash, settings.screenShake, settings.reduceMotion]);
 
-  const playedLevel = LEVELS.find((level) => level.arenaId === levelId);
+  const playedLevel = mode ? undefined : LEVELS.find((level) => level.arenaId === levelId);
   const boss = playedLevel?.bossConfig;
 
   useEffect(() => {
@@ -354,8 +449,8 @@ export default function GameClient() {
               <button type="button" className="astra-button" onClick={() => window.location.reload()}>
                 Tentar novamente
               </button>
-              <button type="button" className="astra-button astra-button-light" onClick={() => leaveBattle('/map')}>
-                Voltar ao mapa
+              <button type="button" className="astra-button astra-button-light" onClick={() => leaveBattle(modeReturn)}>
+                {modeName ? `Voltar: ${modeName}` : 'Voltar ao mapa'}
               </button>
             </div>
           </div>
@@ -375,12 +470,15 @@ export default function GameClient() {
           opponent={boss?.name ?? cpuCharacter?.name ?? 'O adversário'}
           stageNumber={playedLevel?.id}
           stageName={playedLevel?.name ?? arena.name}
-          finalStage={levelId === CAMPAIGN_FINAL_LEVEL}
+          finalStage={!mode && levelId === CAMPAIGN_FINAL_LEVEL}
+          modeName={modeName}
+          modeNote={modeNote}
+          onRetry={mode?.kind === 'sandbox' || mode?.kind === 'training' ? () => window.location.reload() : undefined}
           creditsEarned={creditsEarned}
           backdrop={artState === 'ready' ? artUrl : undefined}
           reduceMotion={settings.reduceMotion}
           headingRef={resultsHeading}
-          onMap={() => leaveBattle('/map')}
+          onMap={() => leaveBattle(modeReturn)}
           onCharacters={() => leaveBattle('/characters')}
         />
         {showEnding && (
@@ -424,7 +522,7 @@ export default function GameClient() {
         
         <div className={styles.gameTopHud}>
           <div className={styles.hudOverlay} data-testid="arena-weather-row">
-          {!photoMode && <WeatherIndicator weather={currentWeather} wind={0} />}
+          {!photoMode && <WeatherIndicator weather={currentWeather} wind={wind} />}
           {arenaVisible && <PhotoMode active={photoMode} onToggle={togglePhoto} />}
           <button
             className={styles.fullscreenBtn}
@@ -452,7 +550,7 @@ export default function GameClient() {
 
         {/* Keep the controls inside the playable stage, above the canvas. */}
         {!photoMode && <MobileControls
-          disabled={battleResult !== 'playing'}
+          disabled={Boolean(result) || (!mode && battleResult !== 'playing')}
           setMobileInput={setMobileInput}
         />}
         <PauseOverlay isPaused={isPaused} onResume={handleResume} onQuit={handleQuitPause} />

@@ -5,14 +5,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { getDailyChallenge, type DailyChallenge } from '@/game/data/ranking';
-import { useGameStore, useBattleStore } from '@/stores/gameStore';
+import { useGameStore } from '@/stores/gameStore';
 import { getAllCharacters } from '@/game/characters/registry';
+import { DAILY_REWARD, saveModeBattle } from '@/game/data/offlineModes';
 import styles from './page.module.css';
 
 export default function DailyChallengePage() {
   const router = useRouter();
-  const { selectCharacter, selectedCharacterId, unlockedLevels, completedLevels } = useGameStore();
-  const { setBattleConfig } = useBattleStore();
+  const selectedCharacterId = useGameStore(state => state.selectedCharacterId);
+  const [error, setError] = useState('');
   const [challenge, setChallenge] = useState<DailyChallenge | null>(null);
   const [completed, setCompleted] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -21,27 +22,20 @@ export default function DailyChallengePage() {
     setMounted(true);
     const daily = getDailyChallenge();
     setChallenge(daily);
-    const stored = localStorage.getItem(`daily-completed-${daily.date}`);
-    if (stored) setCompleted(true);
+    try { setCompleted(Boolean(localStorage.getItem(`daily-completed-${daily.date}`))); } catch {}
   }, []);
-
-  const practiceLevel = challenge && (unlockedLevels.includes(challenge.levelId) ||
-    Boolean(completedLevels[challenge.levelId])) ? challenge.levelId : 'arena_1';
 
   const handleStart = () => {
     if (!challenge) return;
     const characters = getAllCharacters();
     const player = characters.find(c => c.id === selectedCharacterId) ?? characters[0];
-    selectCharacter(player.id);
     const rival = characters.find(c => c.id !== player.id)!;
-    setBattleConfig({
-      playerCharacter: player,
-      cpuCharacter: rival,
-      levelId: practiceLevel,
-      difficulty: 'normal',
-    });
-    try { sessionStorage.setItem('astra-current-battle', JSON.stringify({ playerId: player.id, cpuId: rival.id, levelId: practiceLevel })); } catch {}
-    router.push('/game?daily=1');
+    if (!saveModeBattle({ playerId: player.id, cpuId: rival.id, levelId: challenge.levelId, difficulty: 'normal',
+      mode: { kind: 'daily', date: challenge.date } })) {
+      setError('Não foi possível salvar a configuração neste navegador.');
+      return;
+    }
+    router.push('/game?mode=daily');
   };
 
   if (!mounted || !challenge) {
@@ -82,7 +76,7 @@ export default function DailyChallengePage() {
               <span className={styles.infoValue}>{challenge.levelId.replace('arena_', 'Arena ')}</span>
             </div>
             <div className={styles.infoItem}>
-              <span className={styles.infoLabel}>Regra proposta</span>
+              <span className={styles.infoLabel}>Regra do desafio</span>
               <span className={styles.infoValue}>
                 {challenge.modifierType === 'wind' && `Vento ${(challenge.modifierValue * 100).toFixed(0)}%`}
                 {challenge.modifierType === 'hp' && `Vida mínima ${challenge.modifierValue}%`}
@@ -99,7 +93,7 @@ export default function DailyChallengePage() {
 
           {completed ? (
             <div className={styles.completedBadge}>
-              <span>Registro de conclusão anterior</span>
+              <span>Desafio concluído hoje</span>
             </div>
           ) : (
             <motion.button
@@ -108,17 +102,17 @@ export default function DailyChallengePage() {
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
             >
-              Jogar uma partida de prática
+              Jogar desafio
             </motion.button>
           )}
         </motion.div>
 
+        {error && <p role="alert">{error}</p>}
         <div className={styles.legend}>
           <h3 className={styles.legendTitle}>Como funciona</h3>
           <p className={styles.legendText}>
-            A proposta muda de acordo com a data. A partida usa as regras normais;
-            os modificadores e as recompensas extras do desafio ainda não estão ativos.
-            {practiceLevel !== challenge.levelId && ' A arena proposta está bloqueada, então a prática começa na fase 1.'}
+            Vença na arena indicada, cumpra a regra e alcance as estrelas-alvo.
+            A primeira conclusão do dia vale {DAILY_REWARD} créditos Astra e não desbloqueia fases da campanha.
           </p>
         </div>
       </main>
