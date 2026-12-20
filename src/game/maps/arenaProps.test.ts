@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { arenaProps, crystalImpulse } from './arenaProps';
+import { getArena } from './arenas';
+import { damagePlatform } from '../physics/ArenaTerrain';
+import { calculateTrajectory, getProjectilePhysicsConfig } from '../physics/Ballistics';
+
+describe('obstáculos da primeira arena', () => {
+  const arena = getArena('arena_1');
+  const props = arenaProps(arena.id);
+
+  it('adiciona dois caixotes, pedras e estátua apenas à fase 1', () => {
+    expect(props.map(p => p.kind)).toEqual(['crate', 'crate', 'rubble', 'crystal']);
+    expect(new Set(props.map(p => p.id)).size).toBe(4);
+    expect(arenaProps('arena_2')).toEqual([]);
+    expect(arenaProps('boss_1')).toEqual([]);
+  });
+
+  it('assenta a cobertura no chão ou na plataforma, sem bloquear os pontos de entrada', () => {
+    for (const prop of props) {
+      expect(Math.abs(prop.x - arena.playerStartX)).toBeGreaterThan(prop.width / 2 + 50);
+      expect(Math.abs(prop.x - arena.cpuStartX)).toBeGreaterThan(prop.width / 2 + 50);
+      const support = prop.support && arena.platforms.find(
+        p => p.x === prop.support?.x && p.y === prop.support?.y,
+      );
+      expect(prop.y + prop.height / 2).toBe(support ? support.y - support.height / 2 : 940);
+      if (support) {
+        expect(Math.abs(prop.x - support.x) + prop.width / 2).toBeLessThan(support.width / 2);
+      }
+    }
+  });
+
+  it('quebra madeira em um impacto, cristal em dois e pedra em três', () => {
+    for(const prop of props) {
+      let hit = prop.durability;
+      for(let n = 1; n <= prop.durability; n++) {
+        hit = damagePlatform(hit, prop, prop.x, prop.y);
+        expect(hit).toBe(prop.durability - n);
+      }
+    }
+  });
+
+  it('permite atingir cada tipo de cobertura com a mira normal, sem outra caixa interceptar todos os tiros', () => {
+    const shapes = [...arena.platforms.map(p => ({ ...p, kind: 'platform' })), ...props];
+    const reachable = new Set<string>();
+    for (let angle = 0; angle <= 86; angle += 2) {
+      for (let power = 50; power <= 100; power += 2) {
+        const path = calculateTrajectory({
+          angle, power, wind: 0, gravity: 980, startX: arena.playerStartX, startY: 880,
+        }, undefined, getProjectilePhysicsConfig('normal'));
+        for (const { x, y } of path) {
+          if (x > 1940 || y >= 940 || Math.hypot(x - arena.cpuStartX, y - 910) < 36) break;
+          const hit = shapes.find(p => Math.abs(x - p.x) <= p.width / 2 && Math.abs(y - p.y) <= p.height / 2);
+          if (hit) { reachable.add(hit.kind); break; }
+        }
+      }
+    }
+    expect([...reachable]).toEqual(expect.arrayContaining(['crate', 'rubble', 'crystal']));
+  });
+
+  it('empurra para longe só quem está no raio da estátua', () => {
+    const statue = props.find(p => p.kind === 'crystal')!;
+    expect(crystalImpulse(statue.x, statue.y, arena.cpuStartX, 940)?.x).toBeGreaterThan(0);
+    expect(crystalImpulse(statue.x, statue.y, statue.x - 20, statue.y)?.x).toBeLessThan(0);
+    expect(crystalImpulse(statue.x, statue.y, arena.playerStartX, 940)).toBeNull();
+    expect(crystalImpulse(statue.x, statue.y, statue.x, statue.y)?.y).toBeLessThan(0);
+  });
+});

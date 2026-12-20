@@ -13,6 +13,8 @@ import { PHYSICS_CONFIG, COMBAT_CONFIG, TURN_CONFIG } from '../config/game';
 import { BattleEndEvent, ShotParams, TrajectoryPoint, TurnPhase, BattleConfig, DamageEvent, CharacterEntity, ProjectileTypeId, ProjectilePhysicsConfig } from '../../types/battle';
 import { GAME_EVENTS } from '../config/phaser';
 import { getArena, ArenaDef } from '../maps/arenas';
+import { arenaProps, crystalImpulse, CRYSTAL_PUSH_RADIUS, type ArenaProp } from '../maps/arenaProps';
+import { drawArenaProp } from '../presentation/arenaPropArt';
 import { LEVELS } from '../data/levels';
 import { 
   BossEntity, 
@@ -59,6 +61,19 @@ const PLATFORM_PALETTES: Record<string, readonly [number, number, number]> = {
   dark_citadel: [0x483248, 0x75536d, 0xe1a45d],
 };
 
+interface ArenaTile {
+  texture: Phaser.GameObjects.Graphics;
+  durability: number;
+  palette: readonly [number, number, number];
+  prop?: ArenaProp;
+}
+
+const PROP_PALETTES = {
+  crate: [0x57354a, 0xb27346, 0xffce7e],
+  rubble: [0x454061, 0x85829c, 0xcbc0c7],
+  crystal: [0x6444a4, 0xa478e6, 0xffe5fe],
+} as const;
+
 interface FighterVisual {
   art: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Ellipse;
@@ -78,11 +93,7 @@ export class BattleScene extends Phaser.Scene {
   private reduceFighterMotion = false;
   private ground!: Phaser.GameObjects.Rectangle;
   private platforms: Phaser.GameObjects.Rectangle[] = [];
-  private platformTiles = new Map<Phaser.GameObjects.Rectangle, {
-    texture: Phaser.GameObjects.Graphics;
-    durability: number;
-    palette: readonly [number, number, number];
-  }>();
+  private platformTiles = new Map<Phaser.GameObjects.Rectangle, ArenaTile>();
   
   private playerEntity!: CharacterEntity;
   private cpuEntity!: CharacterEntity;
@@ -272,6 +283,19 @@ export class BattleScene extends Phaser.Scene {
       this.drawPlatform(platform);
       return platform;
     });
+    for (const prop of arenaProps(arena.id)) {
+      const collider = this.add.rectangle(prop.x, prop.y, prop.width, prop.height).setOrigin(0.5);
+      this.physics.add.existing(collider, true);
+      collider.setVisible(false);
+      this.platforms.push(collider);
+      this.platformTiles.set(collider, {
+        texture: this.add.graphics().setDepth(1),
+        durability: prop.durability,
+        palette: PROP_PALETTES[prop.kind],
+        prop,
+      });
+      this.drawPlatform(collider);
+    }
   }
 
   private drawPlatform(platform: Phaser.GameObjects.Rectangle): void {
@@ -283,6 +307,10 @@ export class BattleScene extends Phaser.Scene {
     const top = y - height / 2;
     g.clear();
     if (!durability) return;
+    if (tile.prop) {
+      drawArenaProp(g, tile.prop.kind, platform, durability, tile.prop.durability);
+      return;
+    }
     g.fillStyle(outline, .24).fillRoundedRect(left + 4, top + 8, width, height, 8);
     g.fillStyle(fill, 1).fillRoundedRect(left, top, width, height, 8);
     g.fillStyle(rim, 1).fillRoundedRect(left + 2, top + 2, width - 4, Math.min(10, height / 3), 4);
@@ -316,27 +344,63 @@ export class BattleScene extends Phaser.Scene {
       tile.durability = next;
       this.drawPlatform(platform);
       if (next > 0) continue;
-      // Disable both hit detection and Arcade Physics support; characters can fall through.
-      const body = platform.body as Phaser.Physics.Arcade.StaticBody | null;
-      if (body) body.enable = false;
-      platform.setActive(false);
-      const [outline, fill, rim] = tile.palette;
-      [outline, fill, rim, fill, rim, outline].forEach((color, index) => {
-        const piece = this.add.rectangle(platform.x + (index - 2.5) * 15, platform.y, 9, 7, color)
-          .setDepth(8);
-        this.tweens.add({
-          targets: piece,
-          x: piece.x + (index - 2.5) * 21,
-          y: piece.y + 65 + index * 7,
-          rotation: (index - 2.5) * .62,
-          alpha: 0,
-          duration: 350,
-          ease: 'Quad.in',
-          onComplete: () => piece.destroy(),
-        });
-      });
+      this.breakTerrain(platform, tile);
     }
     return terrainHit;
+  }
+
+  private breakTerrain(platform: Phaser.GameObjects.Rectangle, tile: ArenaTile): void {
+    if (!platform.active) return;
+    tile.durability = 0;
+    tile.texture.clear();
+    const body = platform.body as Phaser.Physics.Arcade.StaticBody | null;
+    if (body) body.enable = false;
+    platform.setActive(false);
+
+    const [outline, fill, rim] = tile.palette;
+    const shards = this.reduceFighterMotion ? [fill, rim] : [outline, fill, rim, fill, rim, outline];
+    shards.forEach((color, index) => {
+      const axis = index - (shards.length - 1) / 2;
+      const piece = this.add.rectangle(platform.x + axis * 15, platform.y, 9, 7, color).setDepth(8);
+      this.tweens.add({
+        targets: piece, x: piece.x + axis * 21, y: piece.y + 65 + index * 7,
+        rotation: axis * .62, alpha: 0, duration: 350, ease: 'Quad.in',
+        onComplete: () => piece.destroy(),
+      });
+    });
+
+    if (tile.prop?.kind === 'crystal') {
+      this.releaseCrystalPulse(platform.x, platform.y);
+    } else if (!tile.prop) {
+      // A statue loses its support when the platform below it is destroyed.
+      for (const [object, supported] of this.platformTiles) {
+        const seat = supported.prop?.support;
+        if (object.active && seat?.x === platform.x && seat.y === platform.y) {
+          this.breakTerrain(object, supported);
+        }
+      }
+    }
+  }
+
+  private releaseCrystalPulse(x: number, y: number): void {
+    const ring = this.add.circle(x, y, 25, 0xe1d1ff, .08)
+      .setStrokeStyle(5, 0xe9c9ff, .9).setDepth(6);
+    this.tweens.add({
+      targets: ring, scale: this.reduceFighterMotion ? 4 : CRYSTAL_PUSH_RADIUS / 25,
+      alpha: 0, duration: 470, onComplete: () => ring.destroy(),
+    });
+    for (const fighter of [this.player, this.cpu]) {
+      const push = crystalImpulse(x, y, fighter.x, fighter.y);
+      const body = fighter.body as Phaser.Physics.Arcade.Body | null;
+      if (!push || !body?.enable) continue;
+      const vx = body.velocity.x + push.x;
+      body.setVelocity(vx, push.y);
+      this.time.delayedCall(310, () => {
+        if (fighter.active && body.enable && Math.abs(body.velocity.x - vx) < 1) {
+          body.setVelocityX(0);
+        }
+      });
+    }
   }
 
   private createCharacters(): void {
