@@ -438,7 +438,7 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 100;
+  z-index: 1100;
   backdrop-filter: blur(4px);
 }
 
@@ -448,6 +448,8 @@
   border-radius: 20px;
   padding: 24px;
   max-width: 400px;
+  max-block-size: calc(100dvh - 24px);
+  overflow: auto;
   width: 100%;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
 }
@@ -513,9 +515,12 @@
 
 .toast {
   position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 76px));
+  inset-inline: 16px;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin-inline: auto;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -525,6 +530,12 @@
   font-weight: 600;
   z-index: 200;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+}
+
+.toast > svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
 }
 
 .toastSuccess {
@@ -610,4 +621,13 @@
   background:
     linear-gradient(45deg, #7d453d 50%, transparent 51%) center / 6px 6px no-repeat,
     linear-gradient(90deg, transparent, #7d453d 36%, transparent 46% 54%, #7d453d 64%, transparent) center / 100% 1px no-repeat;
+}
+
+.modalCost svg { inline-size: 20px; block-size: 20px; flex: 0 0 20px; }
+.modal button:focus-visible { outline: 3px dashed #66378a; outline-offset: 2px; }
+@media (max-height: 420px) and (orientation: landscape) {
+  .modalOverlay { padding: 8px; }
+  .modal { padding: 12px 15px; }
+  .modalTitle, .modalText, .modalCost { margin-bottom: 8px; }
+  .modalActions .btn { min-block-size: 40px; padding-block: 5px; }
 }

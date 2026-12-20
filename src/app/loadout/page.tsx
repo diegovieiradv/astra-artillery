@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
@@ -218,7 +219,7 @@ export default function LoadoutPage() {
         </motion.div>
       </AnimatePresence>
 
-      {showConfirm && (
+      {showConfirm && createPortal(
         <motion.div 
           className={styles.modalOverlay}
           initial={{ opacity: 0 }}
@@ -265,7 +266,8 @@ export default function LoadoutPage() {
               </button>
             </div>
           </motion.div>
-        </motion.div>
+        </motion.div>,
+        document.body,
       )}
 
       {purchaseFeedback && (
