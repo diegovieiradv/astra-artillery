@@ -18,6 +18,7 @@ import { CHARACTERS } from '@/game/characters/registry';
 import { LEVELS } from '@/game/data/levels';
 import { BATTLE_HEALTH_EVENT, type BattleEndEvent, type BattleHealthSnapshot } from '@/types/battle';
 import { getArena } from '@/game/maps/arenas';
+import { ArenaAmbience } from '@/components/game/ArenaAmbience';
 import { arenaArtworkUrl } from '@/game/presentation/arenaArtwork';
 import { getRandomWeather } from '@/game/data/weather';
 import { audioManager, vibrationManager } from '@/utils/audio';
@@ -408,6 +409,9 @@ export default function GameClient() {
             style={{ opacity: artState === 'ready' ? 1 : 0 }} alt="" draggable={false}
             onLoad={() => setArt({ url: artUrl, state: 'ready' })}
             onError={() => setArt({ url: artUrl, state: 'fallback' })} />
+          {arenaVisible && artState === 'ready' && settings.particles && !settings.reduceMotion && (
+            <ArenaAmbience key={arena.id} arenaId={arena.id} />
+          )}
           <div id="game-container" className={styles.canvas} ref={engineRef} />
         </div>
         

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
-async function seedBattle(page: Page) {
-  await page.addInitScript(() => {
+async function seedBattle(page: Page, arenaId = 'arena_1') {
+  await page.addInitScript((levelId) => {
     Object.defineProperty(navigator, 'getGamepads', { value: () => [] });
     const addListener = window.addEventListener.bind(window);
     window.addEventListener = function (type: string, ...args: unknown[]) {
@@ -13,9 +13,9 @@ async function seedBattle(page: Page) {
       return Reflect.apply(get, this, [name, ...args]);
     } as typeof HTMLCanvasElement.prototype.getContext;
     sessionStorage.setItem('astra-current-battle', JSON.stringify({
-      levelId: 'arena_1', playerId: 'luna', cpuId: 'kai',
+      levelId, playerId: 'luna', cpuId: 'kai',
     }));
-  });
+  }, arenaId);
 }
 
 const devices = [
@@ -88,3 +88,35 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 568, height: 320 }
     }
   });
 }
+
+test('a atmosfera muda por fase e respeita a preferência por menos movimento', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext({
+    baseURL, viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true,
+    locale: 'pt-BR', serviceWorkers: 'block', reducedMotion: 'no-preference',
+  });
+  try {
+    for (const [id, motif] of [['arena_1', 'birds'], ['arena_12', 'snow'], ['boss_4', 'embers']]) {
+      const page = await ctx.newPage();
+      try {
+        await seedBattle(page, id);
+        await page.goto('/game');
+        const layer = page.getByTestId('arena-ambience');
+        await expect(layer).toBeVisible({ timeout: 45_000 });
+        await expect(layer).toHaveAttribute('data-motif', motif);
+        await expect(layer).toHaveCSS('pointer-events', 'none');
+        const svg = await layer.elementHandle();
+        expect(svg).not.toBeNull();
+        await page.waitForFunction(node => node?.getAnimations({ subtree: true }).some(
+          effect => effect.playState === 'running' && Number(effect.currentTime) > 20
+        ), svg, { timeout: 5000 });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect(layer).toBeHidden();
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await ctx.close();
+  }
+});
