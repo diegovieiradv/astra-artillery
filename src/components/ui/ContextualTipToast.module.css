@@ -7,14 +7,14 @@
   align-items: flex-start;
   gap: 12px;
   padding: 14px 16px;
-  background: rgba(30, 41, 59, 0.95);
-  border: 1px solid rgba(74, 222, 128, 0.2);
-  border-radius: 12px;
-  backdrop-filter: blur(12px);
+  background: #fff0ca;
+  border: 2px solid #8b554e;
+  border-radius: 12px 16px 12px 16px;
+
   z-index: 1000;
   max-width: 380px;
   width: calc(100% - 32px);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px #482b42, 0 10px 20px #31203560;
 }
 
 .icon {
@@ -34,12 +34,12 @@
 .title {
   font-size: 0.8rem;
   font-weight: 700;
-  color: #f1f5f9;
+  color: #472d43;
 }
 
 .message {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: #61434a;
   line-height: 1.4;
 }
 
@@ -50,7 +50,7 @@
   padding: 4px;
   background: transparent;
   border: none;
-  color: #64748b;
+  color: #78454a;
   cursor: pointer;
   border-radius: 4px;
   transition: color 0.15s ease;
@@ -58,7 +58,7 @@
 }
 
 .closeBtn:hover {
-  color: #e2e8f0;
+  color: #351e2c;
 }
 
 @media (prefers-reduced-motion: reduce) {

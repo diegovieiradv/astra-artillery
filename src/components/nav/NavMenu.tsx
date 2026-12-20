@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useI18n } from '@/hooks/useI18n';
 import styles from './NavMenu.module.css';
 
@@ -26,8 +26,44 @@ const NAV_HREFS = [
 
 export function NavMenu() {
   const [isOpen, setIsOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const panelId = useId();
   const pathname = usePathname();
   const { t } = useI18n();
+
+  useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const first = panel.current?.querySelector('a');
+    first?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setIsOpen(false);
+        trigger.current?.focus({ preventScroll: true });
+      }
+      if (event.key !== 'Tab') return;
+      const links = panel.current?.querySelectorAll('a');
+      if (!links?.length) return;
+      const last = links[links.length - 1];
+      if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        trigger.current?.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        trigger.current?.focus();
+      } else if (document.activeElement === trigger.current) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen]);
 
   // Keep the journey unobstructed; secondary pages remain accessible from the opening.
   if (['/characters', '/map', '/game'].includes(pathname)) return null;
@@ -35,10 +71,14 @@ export function NavMenu() {
   return (
     <>
       <button
+        ref={trigger}
+        type="button"
         className={styles.fab}
+        disabled={!mounted}
         onClick={() => setIsOpen(!isOpen)}
         aria-label={isOpen ? t('common.closeMenu') : t('common.openMenu')}
         aria-expanded={isOpen}
+        aria-controls={isOpen ? panelId : undefined}
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className={`${styles.fabIcon} ${isOpen ? styles.fabOpen : ''}`}>
           {isOpen ? (
@@ -57,14 +97,16 @@ export function NavMenu() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setIsOpen(false)}
+              onClick={() => { setIsOpen(false); trigger.current?.focus({ preventScroll: true }); }}
             />
             <motion.nav
               className={styles.nav}
-              initial={{ x: '100%' }}
+              id={panelId}
+              ref={panel}
+              initial={reducedMotion ? false : { x: '100%' }}
               animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              exit={{ x: reducedMotion ? 0 : '100%' }}
+              transition={reducedMotion ? { duration: 0 } : { type: 'spring', damping: 25, stiffness: 200 }}
               role="navigation"
               aria-label={t('common.openMenu')}
             >
@@ -85,10 +127,11 @@ export function NavMenu() {
                     <Link
                       key={item.href}
                       href={item.href}
+                      aria-current={isActive ? 'page' : undefined}
                       className={`${styles.navItem} ${isActive ? styles.navItemActive : ''}`}
                       onClick={() => setIsOpen(false)}
                     >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={styles.navItemIcon}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={styles.navItemIcon} aria-hidden="true">
                         <path d={item.icon} strokeLinecap="round" strokeLinejoin="round"/>
                       </svg>
                       <span>{t(`nav.${item.key}`)}</span>

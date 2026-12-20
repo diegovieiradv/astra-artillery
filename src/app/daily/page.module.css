@@ -1,22 +1,22 @@
 .page {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #0a1628 0%, #0f172a 40%, #111827 100%);
+  background: linear-gradient(180deg, #36233a 0%, #3d2a43 40%, #2c1c30 100%);
 }
 
 .loading {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .spinner {
   width: 40px;
   height: 40px;
-  border: 3px solid #334155;
-  border-top-color: #4ade80;
+  border: 3px solid #9e6953;
+  border-top-color: #ffcc75;
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -33,21 +33,21 @@
 .backBtn {
   display: flex;
   align-items: center;
-  color: #94a3b8;
+  color: #f1d7b5;
   text-decoration: none;
   padding: 8px;
   border-radius: 8px;
   transition: color 0.2s;
 }
 
-.backBtn:hover { color: #e2e8f0; }
+.backBtn:hover { color: #ffe6ba; }
 .backBtn svg { width: 20px; height: 20px; }
 
 .title {
   font-size: clamp(0.9rem, 2.5vw, 1.3rem);
   font-weight: 800;
   letter-spacing: 0.1em;
-  color: #f1f5f9;
+  color: #fff0cf;
 }
 
 .main {
@@ -62,8 +62,8 @@
 .challengeCard {
   width: 100%;
   max-width: 500px;
-  background: rgba(30, 41, 59, 0.5);
-  border: 1px solid rgba(74, 222, 128, 0.15);
+  background: rgba(91, 60, 80, 0.5);
+  border: 1px solid rgba(255, 204, 117, 0.15);
   border-radius: 16px;
   padding: 24px;
   text-align: center;
@@ -72,24 +72,24 @@
 .dateBadge {
   display: inline-block;
   padding: 4px 12px;
-  background: rgba(74, 222, 128, 0.1);
-  border: 1px solid rgba(74, 222, 128, 0.2);
+  background: rgba(255, 204, 117, 0.1);
+  border: 1px solid rgba(255, 204, 117, 0.2);
   border-radius: 20px;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #4ade80;
+  color: #ffcc75;
   margin-bottom: 16px;
 }
 
 .challengeName {
   font-size: 1.6rem;
   font-weight: 800;
-  color: #f1f5f9;
+  color: #fff0cf;
   margin: 0 0 8px 0;
 }
 
 .challengeDesc {
-  color: #94a3b8;
+  color: #f1d7b5;
   font-size: 0.9rem;
   margin: 0 0 20px 0;
 }
@@ -106,19 +106,19 @@
   justify-content: space-between;
   align-items: center;
   padding: 10px 14px;
-  background: rgba(15, 23, 42, 0.5);
+  background: rgba(61, 42, 67, 0.5);
   border-radius: 8px;
 }
 
 .infoLabel {
   font-size: 0.8rem;
-  color: #64748b;
+  color: #b78562;
   font-weight: 600;
 }
 
 .infoValue {
   font-size: 0.85rem;
-  color: #f1f5f9;
+  color: #fff0cf;
   font-weight: 700;
 }
 
@@ -127,7 +127,7 @@
   background: rgba(34, 197, 94, 0.1);
   border: 1px solid rgba(34, 197, 94, 0.3);
   border-radius: 10px;
-  color: #4ade80;
+  color: #ffcc75;
   font-weight: 700;
   font-size: 0.9rem;
 }
@@ -135,35 +135,35 @@
 .startBtn {
   width: 100%;
   padding: 14px 32px;
-  background: linear-gradient(135deg, #4ade80, #22c55e);
-  color: #0f172a;
+  background: linear-gradient(135deg, #ffcc75, #b66245);
+  color: #3d2a43;
   border: none;
   border-radius: 12px;
   font-size: 1rem;
   font-weight: 800;
   letter-spacing: 0.05em;
   cursor: pointer;
-  box-shadow: 0 4px 20px rgba(74, 222, 128, 0.3);
+  box-shadow: 0 4px 20px rgba(255, 204, 117, 0.3);
 }
 
 .legend {
   width: 100%;
   max-width: 500px;
   padding: 16px;
-  background: rgba(30, 41, 59, 0.3);
+  background: rgba(91, 60, 80, 0.3);
   border-radius: 12px;
 }
 
 .legendTitle {
   font-size: 0.85rem;
   font-weight: 700;
-  color: #94a3b8;
+  color: #f1d7b5;
   margin: 0 0 8px 0;
 }
 
 .legendText {
   font-size: 0.8rem;
-  color: #64748b;
+  color: #b78562;
   line-height: 1.5;
   margin: 0;
 }
@@ -171,3 +171,29 @@
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
 }
+
+.page { position: relative; isolation: isolate; color: #fff0cf;
+  background: radial-gradient(ellipse at 50% 0%, #8b596f, transparent 72%), linear-gradient(160deg,#492f49,#2f2033); }
+.header { gap: 10px; padding-left: max(65px, calc(env(safe-area-inset-left) + 55px));
+  background: linear-gradient(90deg,#462f48a0,#593851a0); border-bottom: 2px solid #ad7351; }
+.backBtn { background: #ffdf9d; color: #402838; border: 2px solid #452a3d; box-shadow: 0 3px #854a39; }
+.backBtn:hover { background: #fff0c1; color: #402838; }
+.page button:focus-visible, .backBtn:focus-visible { outline: 3px dashed #ffd582; outline-offset: 3px; }
+.main { padding-bottom: max(82px, calc(env(safe-area-inset-bottom) + 65px)); }
+@media (max-width: 520px) {
+  .header { padding-top: 10px; padding-bottom: 10px; padding-right: 12px; }
+  .main { padding-inline: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.cover {
+  display: block; width: 100%; aspect-ratio: 2.6; object-fit: cover; object-position: center 58%;
+  border-radius: 13px; border: 2px solid #94593f; margin-block: 0 15px;
+}
+.challengeCard, .legend {
+  border: 2px solid #ad7351; border-radius: 19px; box-shadow: 0 6px #281629;
+  background: linear-gradient(#fff1ca,#f3d6a5);
+}
+.challengeName, .challengeDesc, .legendTitle, .legendText, .infoLabel, .infoValue { color: #432a39; }
+.dateBadge, .infoItem { border: 1px solid #b9835c; background: #eecb98; color: #523243; }
+.startBtn { background: #f9bf64; color: #402838; border: 2px solid #663949; box-shadow: 0 4px #9a543c; }
+.completedBadge { color: #47303e; background: #f4d796; border: 1px solid #a97753; }

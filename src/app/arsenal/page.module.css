@@ -1,7 +1,7 @@
 .page {
   min-height: 100vh;
-  background: linear-gradient(180deg, #0a0a0a 0%, #1c1917 50%, #0c1a2e 100%);
-  color: #f8fafc;
+  background: linear-gradient(180deg, #322039 0%, #ecd198 50%, #e5b788 100%);
+  color: #382239;
   display: flex;
   flex-direction: column;
 }
@@ -13,14 +13,14 @@
   justify-content: center;
   min-height: 100vh;
   gap: 1rem;
-  color: #94a3b8;
+  color: #664a5c;
 }
 
 .spinner {
   width: 40px;
   height: 40px;
-  border: 3px solid #334155;
-  border-top-color: #4ade80;
+  border: 3px solid #ac7b6f;
+  border-top-color: #8e4a35;
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -33,7 +33,7 @@
   display: flex;
   align-items: center;
   padding: 1.5rem 2rem;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid #b88a72;
 }
 
 .backBtn {
@@ -43,7 +43,7 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  color: #94a3b8;
+  color: #664a5c;
   transition: all 0.2s ease;
   background: none;
   border: none;
@@ -51,8 +51,8 @@
 }
 
 .backBtn:hover {
-  color: #f8fafc;
-  background: #1e293b;
+  color: #382239;
+  background: #b88a72;
 }
 
 .backBtn svg {
@@ -70,7 +70,7 @@
 
 .count {
   font-size: 0.8rem;
-  color: #64748b;
+  color: #6c4e58;
   white-space: nowrap;
 }
 
@@ -95,9 +95,9 @@
   gap: 6px;
   padding: 10px 18px;
   border-radius: 12px;
-  border: 1px solid #334155;
-  background: rgba(30, 41, 59, 0.5);
-  color: #94a3b8;
+  border: 1px solid #ac7b6f;
+  background: rgba(255, 243, 210, 0.5);
+  color: #664a5c;
   font-size: 0.9rem;
   font-weight: 500;
   cursor: pointer;
@@ -105,14 +105,14 @@
 }
 
 .tab:hover {
-  background: #1e293b;
-  color: #e2e8f0;
+  background: #b88a72;
+  color: #42283f;
 }
 
 .tabActive {
-  background: rgba(74, 222, 128, 0.15);
-  border-color: #4ade80;
-  color: #4ade80;
+  background: rgba(149, 81, 55, 0.15);
+  border-color: #8e4a35;
+  color: #8e4a35;
 }
 
 .grid {
@@ -126,20 +126,20 @@
   align-items: center;
   gap: 12px;
   padding: 14px;
-  background: rgba(30, 41, 59, 0.4);
-  border: 1px solid #334155;
+  background: rgba(255, 243, 210, 0.4);
+  border: 1px solid #ac7b6f;
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .card:hover {
-  border-color: #475569;
+  border-color: #80556b;
   transform: translateY(-1px);
 }
 
 .defaultCard {
-  border-color: rgba(74, 222, 128, 0.3);
+  border-color: rgba(149, 81, 55, 0.3);
 }
 
 .cardIcon {
@@ -163,9 +163,7 @@
   font-size: 0.9rem;
   font-weight: 700;
   margin: 0 0 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .cardBehavior,
@@ -174,15 +172,15 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #94a3b8;
+  color: #664a5c;
 }
 
 .defaultBadge {
   font-size: 0.6rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: #4ade80;
-  background: rgba(74, 222, 128, 0.15);
+  color: #8e4a35;
+  background: rgba(149, 81, 55, 0.15);
   padding: 3px 6px;
   border-radius: 4px;
   flex-shrink: 0;
@@ -200,12 +198,12 @@
 }
 
 .modalContent {
-  background: #1e293b;
+  background: #b88a72;
   border-radius: 16px;
   padding: 2rem;
   max-width: 420px;
   width: 100%;
-  border: 1px solid #334155;
+  border: 1px solid #ac7b6f;
 }
 
 .modalHeader {
@@ -237,11 +235,11 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #94a3b8;
+  color: #664a5c;
 }
 
 .modalDesc {
-  color: #94a3b8;
+  color: #664a5c;
   font-size: 0.9rem;
   margin: 0 0 1.2rem;
   line-height: 1.5;
@@ -260,14 +258,14 @@
   align-items: center;
   gap: 2px;
   padding: 10px 6px;
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(235, 192, 144, 0.6);
   border-radius: 8px;
-  border: 1px solid #1e293b;
+  border: 1px solid #b88a72;
 }
 
 .statLabel {
   font-size: 0.65rem;
-  color: #64748b;
+  color: #6c4e58;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -275,15 +273,15 @@
 .statValue {
   font-size: 1rem;
   font-weight: 700;
-  color: #e2e8f0;
+  color: #42283f;
 }
 
 .unlockInfo {
   padding: 10px 14px;
-  background: rgba(148, 163, 184, 0.1);
+  background: rgba(100, 55, 77, 0.1);
   border-radius: 8px;
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: #664a5c;
   margin-bottom: 1rem;
 }
 
@@ -295,7 +293,7 @@
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #64748b;
+  color: #6c4e58;
   margin: 0 0 8px;
 }
 
@@ -304,7 +302,7 @@
   justify-content: space-between;
   padding: 6px 0;
   font-size: 0.85rem;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid #b88a72;
 }
 
 .effect:last-child {
@@ -313,24 +311,24 @@
 
 .effectValue {
   font-weight: 600;
-  color: #4ade80;
+  color: #8e4a35;
 }
 
 .closeBtn {
   width: 100%;
   padding: 12px;
   border-radius: 10px;
-  border: 1px solid #475569;
+  border: 1px solid #80556b;
   background: transparent;
-  color: #94a3b8;
+  color: #664a5c;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .closeBtn:hover {
-  background: #1e293b;
-  color: #e2e8f0;
+  background: #b88a72;
+  color: #42283f;
 }
 
 @media (max-width: 768px) {
@@ -343,4 +341,74 @@
 
 @media (max-width: 480px) {
   .grid { grid-template-columns: 1fr; }
+}
+
+/* Expedition notebook: ink linework, folded paper and stamped brass. */
+.page {
+  min-height: 100dvh;
+  color: #322039;
+  background:
+    radial-gradient(ellipse at 55% 5%, #ffe5a6 0%, #f5ce8b 35%, transparent 70%),
+    repeating-linear-gradient(113deg, transparent 0 11px, #783b3810 11px 12px, transparent 12px 18px),
+    #dfaa76;
+}
+.header {
+  padding-inline-start: max(62px, calc(env(safe-area-inset-left) + 50px));
+  gap: 10px;
+}
+.title {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: #45243b;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 900;
+  text-shadow: 0 2px 0 #ffedc1;
+  text-align: center;
+  letter-spacing: .055em;
+}
+.backBtn {
+  flex-shrink: 0;
+  color: #4a2843;
+  background: #ffedbe;
+  border: 2px solid #6d435a;
+  border-radius: 12px 9px 12px 10px;
+  box-shadow: 0 3px 0 #6d435a;
+}
+.page :where(a, button, input):focus-visible {
+  outline: 3px solid #66378a;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page :where(a, button) { transition-duration: 0.01ms; }
+}
+.card, .modalContent {
+  background:
+    repeating-linear-gradient(5deg, transparent 0 15px, #b8875e0d 15px 16px),
+    linear-gradient(147deg, #fff2ce 15%, #f8dda9 95%);
+  border: 2px solid #9b6955;
+  border-radius: 16px 12px 19px 10px;
+  box-shadow: 0 4px 0 #84536755, inset 0 0 0 2px #fff1c599;
+}
+
+.tab, .count, .defaultBadge { border-radius: 7px 10px 7px 10px; }
+.tabActive, .defaultBadge { background: #ffd483; color: #422436; }
+.card { text-align: start; }
+.card:focus-visible { outline: 3px solid #66378a; outline-offset: 3px; }
+.cardIcon, .modalIcon {
+  background-color: #f5d59c;
+  border: 1px solid #4c2e4270;
+  box-shadow: inset 0 2px 0 #fff3cf70, inset 0 -3px 0 #4c2e423b;
+}
+.modalContent { max-width: min(100%, 490px); }
+
+.title::after {
+  content: '';
+  display: block;
+  width: min(108px, 65%);
+  height: 7px;
+  margin: 4px auto 0;
+  opacity: .72;
+  background:
+    linear-gradient(45deg, #7d453d 50%, transparent 51%) center / 6px 6px no-repeat,
+    linear-gradient(90deg, transparent, #7d453d 36%, transparent 46% 54%, #7d453d 64%, transparent) center / 100% 1px no-repeat;
 }

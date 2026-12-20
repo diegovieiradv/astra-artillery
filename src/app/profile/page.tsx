@@ -67,7 +67,7 @@ export default function ProfilePage() {
 
   const campaignProgress = REGION_ORDER.filter(regionId => {
     const regionLevels = getLevelsByRegion(regionId as any);
-    return regionLevels.every(l => completedLevels[l.id]?.stars > 0);
+    return regionLevels.every(l => completedLevels[l.arenaId]?.stars > 0);
   }).length;
 
   const favoriteCharMastery = characterMastery[favoriteCharacter] || { level: 1, xp: 0 };
@@ -252,9 +252,9 @@ export default function ProfilePage() {
             {REGION_ORDER.map((regionId, i) => {
               const region = REGIONS[regionId];
               const regionLevels = getLevelsByRegion(regionId);
-              const completedCount = regionLevels.filter(l => completedLevels[l.id]?.stars > 0).length;
+              const completedCount = regionLevels.filter(l => completedLevels[l.arenaId]?.stars > 0).length;
               const totalCount = regionLevels.length;
-              const regionStars = regionLevels.reduce((sum, l) => sum + (completedLevels[l.id]?.stars || 0), 0);
+              const regionStars = regionLevels.reduce((sum, l) => sum + (completedLevels[l.arenaId]?.stars || 0), 0);
               const maxRegionStars = totalCount * 3;
               const isCompleted = completedCount === totalCount;
               

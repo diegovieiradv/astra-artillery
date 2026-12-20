@@ -168,6 +168,8 @@ export default function GameClient() {
   const [currentWeather, setCurrentWeather] = useState<ReturnType<typeof getRandomWeather>>('clear');
   const [isPaused, setIsPaused] = useState(false);
   const [isFS, setIsFS] = useState(false);
+  const [photoMode, setPhotoMode] = useState(false);
+  const togglePhoto = useCallback(() => setPhotoMode(active => !active), []);
   
   useArenaMusic(levelId ?? null, settings);
 
@@ -422,7 +424,8 @@ export default function GameClient() {
         
         <div className={styles.gameTopHud}>
           <div className={styles.hudOverlay} data-testid="arena-weather-row">
-          <WeatherIndicator weather={currentWeather} wind={0} />
+          {!photoMode && <WeatherIndicator weather={currentWeather} wind={0} />}
+          {arenaVisible && <PhotoMode active={photoMode} onToggle={togglePhoto} />}
           <button
             className={styles.fullscreenBtn}
             onClick={handleToggleFullscreen}
@@ -440,26 +443,27 @@ export default function GameClient() {
             )}
           </button>
           </div>
-          {arenaVisible && battleHealth && <BattleHealth health={battleHealth} />}
-          {arenaVisible && playerCharacter && <HeroEntrance key={playerCharacter.id} hero={playerCharacter}
-            enemy={cpuCharacter ?? undefined} boss={boss} reduceMotion={settings.reduceMotion} />}
+          <div className={styles.photoOverlays} hidden={photoMode}>
+            {arenaVisible && battleHealth && <BattleHealth health={battleHealth} />}
+            {arenaVisible && playerCharacter && <HeroEntrance key={playerCharacter.id} hero={playerCharacter}
+              enemy={cpuCharacter ?? undefined} boss={boss} reduceMotion={settings.reduceMotion} />}
+          </div>
         </div>
 
         {/* Keep the controls inside the playable stage, above the canvas. */}
-        <MobileControls
+        {!photoMode && <MobileControls
           disabled={battleResult !== 'playing'}
           setMobileInput={setMobileInput}
-        />
+        />}
         <PauseOverlay isPaused={isPaused} onResume={handleResume} onQuit={handleQuitPause} />
       </div>
 
-      <ContextualTipToast
+      {!photoMode && <ContextualTipToast
         context={{
           missStreak: getMissStreak(),
           battleTurns: turnsPlayed,
         }}
-      />
-      <PhotoMode />
+      />}
 
     </div>
   );

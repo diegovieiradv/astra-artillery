@@ -11,7 +11,7 @@ import styles from './page.module.css';
 
 export default function DailyChallengePage() {
   const router = useRouter();
-  const { selectCharacter, selectedCharacterId } = useGameStore();
+  const { selectCharacter, selectedCharacterId, unlockedLevels, completedLevels } = useGameStore();
   const { setBattleConfig } = useBattleStore();
   const [challenge, setChallenge] = useState<DailyChallenge | null>(null);
   const [completed, setCompleted] = useState(false);
@@ -25,17 +25,22 @@ export default function DailyChallengePage() {
     if (stored) setCompleted(true);
   }, []);
 
+  const practiceLevel = challenge && (unlockedLevels.includes(challenge.levelId) ||
+    Boolean(completedLevels[challenge.levelId])) ? challenge.levelId : 'arena_1';
+
   const handleStart = () => {
     if (!challenge) return;
     const characters = getAllCharacters();
-    const player = characters.find(c => c.id === (selectedCharacterId || 'kai'))!;
+    const player = characters.find(c => c.id === selectedCharacterId) ?? characters[0];
     selectCharacter(player.id);
+    const rival = characters.find(c => c.id !== player.id)!;
     setBattleConfig({
       playerCharacter: player,
-      cpuCharacter: characters.find(c => c.id === 'luna')!,
-      levelId: challenge.levelId,
+      cpuCharacter: rival,
+      levelId: practiceLevel,
       difficulty: 'normal',
     });
+    try { sessionStorage.setItem('astra-current-battle', JSON.stringify({ playerId: player.id, cpuId: rival.id, levelId: practiceLevel })); } catch {}
     router.push('/game?daily=1');
   };
 
@@ -55,7 +60,7 @@ export default function DailyChallengePage() {
             <path d="M19 12H5M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </Link>
-        <h1 className={styles.title}>DESAFIO DIARIO</h1>
+        <h1 className={styles.title}>Desafio diário</h1>
         <div style={{ width: 40 }} />
       </header>
 
@@ -66,6 +71,7 @@ export default function DailyChallengePage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
+          <img className={styles.cover} src={`/maps/${challenge.levelId}_bg.svg`} alt="" />
           <div className={styles.dateBadge}>{challenge.date}</div>
           <h2 className={styles.challengeName}>{challenge.title}</h2>
           <p className={styles.challengeDesc}>{challenge.description}</p>
@@ -76,24 +82,24 @@ export default function DailyChallengePage() {
               <span className={styles.infoValue}>{challenge.levelId.replace('arena_', 'Arena ')}</span>
             </div>
             <div className={styles.infoItem}>
-              <span className={styles.infoLabel}>Modificador</span>
+              <span className={styles.infoLabel}>Regra proposta</span>
               <span className={styles.infoValue}>
                 {challenge.modifierType === 'wind' && `Vento ${(challenge.modifierValue * 100).toFixed(0)}%`}
-                {challenge.modifierType === 'hp' && `HP minimo ${challenge.modifierValue}%`}
-                {challenge.modifierType === 'turns' && `Max ${challenge.modifierValue} turnos`}
-                {challenge.modifierType === 'accuracy' && `Precisao ${challenge.modifierValue}%+`}
-                {challenge.modifierType === 'projectile' && 'Projeteis normais apenas'}
+                {challenge.modifierType === 'hp' && `Vida mínima ${challenge.modifierValue}%`}
+                {challenge.modifierType === 'turns' && `Até ${challenge.modifierValue} turnos`}
+                {challenge.modifierType === 'accuracy' && `Precisão ${challenge.modifierValue}%+`}
+                {challenge.modifierType === 'projectile' && 'Projéteis normais apenas'}
               </span>
             </div>
             <div className={styles.infoItem}>
-              <span className={styles.infoLabel}>Estrelas</span>
+              <span className={styles.infoLabel}>Estrelas-alvo</span>
               <span className={styles.infoValue}>{'⭐'.repeat(challenge.targetStars)}</span>
             </div>
           </div>
 
           {completed ? (
             <div className={styles.completedBadge}>
-              <span>✅ Desafio Completo!</span>
+              <span>Registro de conclusão anterior</span>
             </div>
           ) : (
             <motion.button
@@ -102,7 +108,7 @@ export default function DailyChallengePage() {
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
             >
-              INICIAR DESAFIO
+              Jogar uma partida de prática
             </motion.button>
           )}
         </motion.div>
@@ -110,8 +116,9 @@ export default function DailyChallengePage() {
         <div className={styles.legend}>
           <h3 className={styles.legendTitle}>Como funciona</h3>
           <p className={styles.legendText}>
-            O desafio diario gera um desafio unico baseado na data. Todos os jogadores
-            recebem o mesmo desafio no mesmo dia. Complete para ganhar estrelas extras!
+            A proposta muda de acordo com a data. A partida usa as regras normais;
+            os modificadores e as recompensas extras do desafio ainda não estão ativos.
+            {practiceLevel !== challenge.levelId && ' A arena proposta está bloqueada, então a prática começa na fase 1.'}
           </p>
         </div>
       </main>

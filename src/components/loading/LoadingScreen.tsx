@@ -1,8 +1,8 @@
 'use client';
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { LoadingSpinner, LoadingBar } from './LoadingBar';
-import { useLoading, getRandomMessage } from '@/context/LoadingContext';
+import { LoadingSpinner } from './LoadingBar';
+import { useLoading } from '@/context/LoadingContext';
 import { useI18n } from '@/hooks/useI18n';
 import styles from './LoadingScreen.module.css';
 
@@ -81,11 +81,11 @@ export function LoadingScreen({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: 0.2 }}
             >
-              <div className="progress-bar-wrapper" style={{ width: '100%', maxWidth: 320 }}>
-                <div className="progress-bar-bg" style={{ backgroundColor: '#2d1b0e', borderRadius: 9999, height: 8, overflow: 'hidden' }}>
+              <div className={styles.progressTrack}>
+                <div className={styles.progressBase}>
                   <motion.div
-                    className="progress-bar-fill"
-                    style={{ backgroundColor: '#f97316', height: '100%', borderRadius: 9999, width: `${Math.min(100, Math.max(0, progress))}%` }}
+                    className={styles.progressFill}
+                    style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
                     initial={{ width: '0%' }}
                     animate={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
                     transition={{ duration: 0.5, ease: 'easeOut' }}
@@ -94,7 +94,7 @@ export function LoadingScreen({
               </div>
               {showPercent && (
                 <motion.span
-                  className="progress-percent"
+                  className={styles.progressPercent}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.3, delay: 0.3 }}
@@ -108,7 +108,7 @@ export function LoadingScreen({
           <AnimatePresence>
             {state === 'error' && (
               <motion.div
-                className="error-container"
+                className={styles.errorCard}
                 initial={{ opacity: 0, scale: 0.9, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9, y: -20 }}
@@ -116,17 +116,17 @@ export function LoadingScreen({
                 role="alert"
                 aria-live="assertive"
               >
-                <p className="error-message">{t('loading.loadError')}</p>
-                <div className="error-actions">
+                <p className={styles.errorMessage}>{t('loading.loadError')}</p>
+                <div className={styles.errorActions}>
                   <button
-                    className="btn btn-secondary"
-                    onClick={() => {}}
+                    type="button" className="astra-button"
+                    onClick={() => window.location.reload()}
                   >
                     {t('loading.tryAgain')}
                   </button>
                   <button
-                    className="btn btn-secondary"
-                    onClick={() => {}}
+                    type="button" className="astra-button astra-button-light"
+                    onClick={() => window.location.assign('/')}
                   >
                     {t('common.back')}
                   </button>

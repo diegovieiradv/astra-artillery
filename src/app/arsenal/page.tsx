@@ -35,10 +35,10 @@ const RARITY_LABELS: Record<string, string> = {
 };
 
 const RARITY_COLORS: Record<string, string> = {
-  common: '#64748b',
-  rare: '#60a5fa',
-  epic: '#a78bfa',
-  legendary: '#fbbf24',
+  common: '#664756',
+  rare: '#315e91',
+  epic: '#694183',
+  legendary: '#895021',
 };
 
 export default function ArsenalPage() {
@@ -47,6 +47,15 @@ export default function ArsenalPage() {
   const [selectedItem, setSelectedItem] = useState<ProjectileTypeConfig | TacticalItemConfig | null>(null);
 
   useEffect(() => { setMounted(true); }, []);
+
+  useEffect(() => {
+    if (!selectedItem) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedItem(null);
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, [selectedItem]);
 
   if (!mounted) {
     return (
@@ -107,6 +116,11 @@ export default function ArsenalPage() {
                     key={proj.id}
                     className={`${styles.card} ${proj.isDefault ? styles.defaultCard : ''}`}
                     onClick={() => setSelectedItem(proj)}
+                    onKeyDown={event => {
+                      if (event.key !== 'Enter' && event.key !== ' ') return;
+                      event.preventDefault();
+                      setSelectedItem(proj);
+                    }}
                     role="button"
                     tabIndex={0}
                   >
@@ -139,10 +153,15 @@ export default function ArsenalPage() {
                     key={item.id}
                     className={styles.card}
                     onClick={() => setSelectedItem(item)}
+                    onKeyDown={event => {
+                      if (event.key !== 'Enter' && event.key !== ' ') return;
+                      event.preventDefault();
+                      setSelectedItem(item);
+                    }}
                     role="button"
                     tabIndex={0}
                   >
-                    <div className={styles.cardIcon} style={{ background: item.visual?.color || '#64748b' }}>
+                    <div className={styles.cardIcon} style={{ background: item.visual?.color || '#664756' }}>
                       {item.icon}
                     </div>
                     <div className={styles.cardInfo}>
@@ -259,7 +278,7 @@ export default function ArsenalPage() {
                 aria-label={selectedItem.name}
               >
                 <div className={styles.modalHeader}>
-                  <div className={styles.modalIcon} style={{ background: (selectedItem as TacticalItemConfig).visual?.color || '#64748b' }}>
+                  <div className={styles.modalIcon} style={{ background: (selectedItem as TacticalItemConfig).visual?.color || '#664756' }}>
                     {(selectedItem as TacticalItemConfig).icon}
                   </div>
                   <div>

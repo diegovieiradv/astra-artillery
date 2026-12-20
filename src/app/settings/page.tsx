@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useGameStore } from '@/stores/gameStore';
-import { importSave, backupSave } from '@/utils/storage';
+import { importSave } from '@/utils/storage';
 import { audioManager } from '@/utils/audio';
 import { useI18n } from '@/hooks/useI18n';
 import { GraphicsQuality, resolveQuality, getQualityLabel, QUALITY_OPTIONS } from '@/utils/graphicsQuality';
@@ -13,19 +13,71 @@ export default function SettingsPage() {
   const { settings, updateSettings } = useGameStore();
   const [mounted, setMounted] = useState(false);
   const { t } = useI18n();
+  const [dataAction, setDataAction] = useState<'export' | 'import' | 'clear' | 'reset' | null>(null);
+  const [saveText, setSaveText] = useState('');
+  const [dataError, setDataError] = useState('');
+  const [notice, setNotice] = useState('');
+  const dataDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (dataAction && !dataDialog.current?.open) dataDialog.current?.showModal();
+    else if (!dataAction && dataDialog.current?.open) dataDialog.current.close();
+  }, [dataAction]);
+
+  const openData = (action: 'export' | 'import' | 'clear' | 'reset') => {
+    setDataError('');
+    setSaveText('');
+    setNotice('');
+    setDataAction(action);
+  };
+
+  const exportData = async () => {
+    const saved = localStorage.getItem('astra-artillery-save');
+    if (!saved) {
+      setNotice(t('settings.noSaveFound'));
+      return;
+    }
+    setNotice('');
+    try {
+      await navigator.clipboard.writeText(saved);
+      setNotice(t('settings.exportSuccess'));
+    } catch {
+      // Browsers can deny clipboard access; retain a manual copy option.
+      openData('export');
+      setSaveText(saved);
+    }
+  };
+
+  const confirmData = () => {
+    if (dataAction === 'import') {
+      const result = importSave(saveText.trim());
+      if (!result.success) {
+        setDataError('O texto não é um save válido. Confira se copiou o JSON inteiro.');
+        return;
+      }
+      window.location.reload();
+    } else if (dataAction === 'clear') {
+      localStorage.removeItem('astra-artillery-save');
+      window.location.reload();
+    } else if (dataAction === 'reset') {
+      useGameStore.getState().resetProgress();
+      setDataAction(null);
+      setNotice('Progresso restaurado para o início.');
+    }
+  };
 
   useEffect(() => { setMounted(true); }, []);
 
-  const handleChange = (key: keyof typeof settings, value: any) => {
+  const handleChange = <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
     updateSettings({ [key]: value });
-    
-    if (key === 'musicVolume') {
+
+    if (key === 'musicVolume' && typeof value === 'number') {
       audioManager.setVolume('music', value);
-    } else if (key === 'sfxVolume') {
+    } else if (key === 'sfxVolume' && typeof value === 'number') {
       audioManager.setVolume('sfx', value);
-    } else if (key === 'musicEnabled') {
+    } else if (key === 'musicEnabled' && typeof value === 'boolean') {
       audioManager.setEnabled('music', value);
-    } else if (key === 'sfxEnabled') {
+    } else if (key === 'sfxEnabled' && typeof value === 'boolean') {
       audioManager.setEnabled('sfx', value);
     }
   };
@@ -33,7 +85,7 @@ export default function SettingsPage() {
   if (!mounted) {
     return (
       <div className={styles.page}>
-        <div className={styles.loading}><div className={styles.spinner} /></div>
+        <div className={styles.loading} role="status"><div className={styles.spinner} />Carregando configurações…</div>
       </div>
     );
   }
@@ -46,7 +98,7 @@ export default function SettingsPage() {
             <path d="M19 12H5M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </Link>
-        <h1 className={styles.title}>CONFIGURAÇÕES</h1>
+        <h1 className={styles.title}>Configurações</h1>
       </header>
 
       <main className={styles.main}>
@@ -58,7 +110,7 @@ export default function SettingsPage() {
             </svg>
             Áudio
           </h2>
-          
+
           <div className={styles.settingRow}>
             <div className={styles.settingInfo}>
               <span className={styles.settingLabel}>Música</span>
@@ -136,7 +188,7 @@ export default function SettingsPage() {
             </svg>
             Jogabilidade
           </h2>
-          
+
           <div className={styles.settingRow}>
             <div className={styles.settingInfo}>
               <span className={styles.settingLabel}>Reduzir Animações</span>
@@ -194,10 +246,10 @@ export default function SettingsPage() {
             </svg>
             Efeitos Visuais
           </h2>
-          
+
           <div className={styles.settingRow}>
             <div className={styles.settingInfo}>
-              <span className={styles.settingLabel}>Screen Shake</span>
+              <span className={styles.settingLabel}>Tremor da câmera</span>
               <span className={styles.settingDesc}>Vibração da câmera em explosões</span>
             </div>
             <label className={styles.toggle}>
@@ -205,7 +257,7 @@ export default function SettingsPage() {
                 type="checkbox"
                 checked={settings.screenShake ?? true}
                 onChange={(e) => handleChange('screenShake' as any, e.target.checked)}
-                aria-label="Ativar screen shake"
+                aria-label="Ativar tremor da câmera"
               />
               <span className={styles.toggleSlider} />
             </label>
@@ -213,7 +265,7 @@ export default function SettingsPage() {
 
           <div className={styles.settingRow}>
             <div className={styles.settingInfo}>
-              <span className={styles.settingLabel}>Screen Flash</span>
+              <span className={styles.settingLabel}>Clarões na tela</span>
               <span className={styles.settingDesc}>Flash de tela em eventos críticos</span>
             </div>
             <label className={styles.toggle}>
@@ -221,7 +273,7 @@ export default function SettingsPage() {
                 type="checkbox"
                 checked={settings.screenFlash ?? true}
                 onChange={(e) => handleChange('screenFlash' as any, e.target.checked)}
-                aria-label="Ativar screen flash"
+                aria-label="Ativar clarões na tela"
               />
               <span className={styles.toggleSlider} />
             </label>
@@ -252,7 +304,7 @@ export default function SettingsPage() {
             </svg>
             Acessibilidade
           </h2>
-          
+
           <div className={styles.settingRow}>
             <div className={styles.settingInfo}>
               <span className={styles.settingLabel}>Alto Contraste</span>
@@ -338,53 +390,6 @@ export default function SettingsPage() {
             </select>
           </div>
 
-          <div className={styles.settingRow}>
-            <div className={styles.settingInfo}>
-              <span className={styles.settingLabel}>{t('settings.particles')}</span>
-              <span className={styles.settingDesc}>{t('settings.particlesDesc')}</span>
-            </div>
-            <label className={styles.toggle}>
-              <input
-                type="checkbox"
-                checked={settings.particles}
-                onChange={(e) => handleChange('particles', e.target.checked)}
-                aria-label={t('settings.particles')}
-              />
-              <span className={styles.toggleSlider} />
-            </label>
-          </div>
-
-          <div className={styles.settingRow}>
-            <div className={styles.settingInfo}>
-              <span className={styles.settingLabel}>{t('settings.screenShake')}</span>
-              <span className={styles.settingDesc}>{t('settings.screenShakeDesc')}</span>
-            </div>
-            <label className={styles.toggle}>
-              <input
-                type="checkbox"
-                checked={settings.screenShake}
-                onChange={(e) => handleChange('screenShake', e.target.checked)}
-                aria-label={t('settings.screenShake')}
-              />
-              <span className={styles.toggleSlider} />
-            </label>
-          </div>
-
-          <div className={styles.settingRow}>
-            <div className={styles.settingInfo}>
-              <span className={styles.settingLabel}>{t('settings.screenFlash')}</span>
-              <span className={styles.settingDesc}>{t('settings.screenFlashDesc')}</span>
-            </div>
-            <label className={styles.toggle}>
-              <input
-                type="checkbox"
-                checked={settings.screenFlash}
-                onChange={(e) => handleChange('screenFlash', e.target.checked)}
-                aria-label={t('settings.screenFlash')}
-              />
-              <span className={styles.toggleSlider} />
-            </label>
-          </div>
         </section>
 
         <section className={styles.section} aria-labelledby="data-heading">
@@ -402,20 +407,7 @@ export default function SettingsPage() {
             </div>
             <button
               className={styles.actionBtn}
-              onClick={() => {
-                try {
-                  const raw = localStorage.getItem('astra-artillery-save');
-                  if (raw) {
-                    navigator.clipboard.writeText(raw).then(() => {
-                      alert(t('settings.exportSuccess'));
-                    });
-                  } else {
-                    alert(t('settings.noSaveFound'));
-                  }
-                } catch {
-                  alert(t('settings.exportError'));
-                }
-              }}
+              onClick={exportData}
             >
               {t('common.export')}
             </button>
@@ -428,17 +420,7 @@ export default function SettingsPage() {
             </div>
             <button
               className={styles.actionBtn}
-              onClick={() => {
-                const json = prompt(t('settings.importPrompt'));
-                if (!json) return;
-                const result = importSave(json);
-                if (result.success) {
-                  alert(t('settings.importSuccess'));
-                  window.location.reload();
-                } else {
-                  alert(result.error || t('settings.importError'));
-                }
-              }}
+              onClick={() => openData('import')}
             >
               {t('settings.importSave')}
             </button>
@@ -447,17 +429,11 @@ export default function SettingsPage() {
           <div className={styles.settingRow}>
             <div className={styles.settingInfo}>
               <span className={styles.settingLabel}>{t('settings.clearSave')}</span>
-              <span className={styles.settingDesc}>{t('settings.clearSaveDesc')}</span>
+              <span className={styles.settingDesc}>Apaga o progresso salvo neste navegador.</span>
             </div>
             <button
               className={styles.dangerBtn}
-              onClick={() => {
-                if (confirm(t('settings.clearSaveConfirm'))) {
-                  localStorage.removeItem('astra-artillery-save');
-                  alert(t('settings.clearSaveSuccess'));
-                  window.location.reload();
-                }
-              }}
+              onClick={() => openData('clear')}
             >
               Limpar
             </button>
@@ -466,21 +442,44 @@ export default function SettingsPage() {
           <div className={styles.settingRow}>
             <div className={styles.settingInfo}>
               <span className={styles.settingLabel}>Resetar Progresso</span>
-              <span className={styles.settingDesc}>Apaga todo progresso, personagens e configuracoes</span>
+              <span className={styles.settingDesc}>Volta às configurações e ao progresso inicial.</span>
             </div>
             <button
               className={styles.dangerBtn}
-              onClick={() => {
-                if (confirm('Tem certeza? Isso apagara todo seu progresso, personagens desbloqueados e configuracoes.')) {
-                  useGameStore.getState().resetProgress();
-                }
-              }}
+              onClick={() => openData('reset')}
             >
               Resetar
             </button>
           </div>
         </section>
       </main>
+      <p className={styles.notice} role="status">{notice}</p>
+      <dialog className={styles.dialog} ref={dataDialog} aria-labelledby="settings-data-dialog"
+        onCancel={() => setDataAction(null)} onClose={() => setDataAction(null)}>
+        {dataAction && <>
+          <h2 id="settings-data-dialog" className={styles.sectionTitle}>
+            {dataAction === 'export' ? 'Copiar save' : dataAction === 'import' ? 'Importar save' :
+              dataAction === 'clear' ? 'Limpar save local?' : 'Reiniciar progresso?'}
+          </h2>
+          {dataAction === 'export' && <label>Selecione e copie o texto abaixo:
+            <textarea readOnly value={saveText} onFocus={(event) => event.currentTarget.select()} />
+          </label>}
+          {dataAction === 'import' && <label>Cole aqui o texto do save exportado:
+            <textarea value={saveText} onChange={(event) => { setSaveText(event.target.value); setDataError(''); }} />
+          </label>}
+          {dataAction === 'clear' && <p>Seu progresso salvo neste navegador será removido.</p>}
+          {dataAction === 'reset' && <p>Isso restaura o jogo e suas configurações aos valores iniciais.</p>}
+          {dataError && <p className={styles.dialogError} role="alert">{dataError}</p>}
+          <div className={styles.dialogActions}>
+            <button type="button" autoFocus className={styles.actionBtn} onClick={() => setDataAction(null)}>
+              {dataAction === 'export' ? 'Fechar' : 'Cancelar'}
+            </button>
+            {dataAction !== 'export' && <button type="button" className={styles.dangerBtn} onClick={confirmData}>
+              {dataAction === 'import' ? 'Importar' : dataAction === 'clear' ? 'Limpar save' : 'Reiniciar'}
+            </button>}
+          </div>
+        </>}
+      </dialog>
     </div>
   );
 }

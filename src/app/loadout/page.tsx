@@ -71,16 +71,14 @@ export default function LoadoutPage() {
     if (!showConfirm) return;
     
     if (showConfirm.type === 'upgrade') {
-      const success = spendCurrency(showConfirm.cost);
-      if (success) {
-        const upgradeMap: Record<string, () => void> = {
-          cannon: upgradeCannon,
-          armor: upgradeArmor,
-          mobility: upgradeMobility,
-          special: upgradeSpecial,
-        };
-        const upgradeFn = upgradeMap[showConfirm.id];
-        if (upgradeFn) upgradeFn();
+      // Store actions atomically validate and charge the displayed price once.
+      const upgradeMap: Record<string, () => boolean> = {
+        cannon: upgradeCannon,
+        armor: upgradeArmor,
+        mobility: upgradeMobility,
+        special: upgradeSpecial,
+      };
+      if (upgradeMap[showConfirm.id]?.()) {
         setPurchaseFeedback({ type: 'success', message: 'Melhoria comprada com sucesso!' });
       } else {
         setPurchaseFeedback({ type: 'error', message: 'Moedas insuficientes!' });
@@ -117,7 +115,7 @@ export default function LoadoutPage() {
 
   const tabVariants = {
     inactive: { opacity: 0.6, scale: 1 },
-    active: { opacity: 1, scale: 1.02, boxShadow: `0 0 0 2px ${currentCategory?.color}, 0 8px 24px ${currentCategory?.color}40` },
+    active: { opacity: 1, scale: 1.02, boxShadow: '0 3px 0 #8e4a35' },
   };
 
   return (
@@ -195,9 +193,9 @@ export default function LoadoutPage() {
           id={`${activeTab}-panel`}
           role="tabpanel"
           className={styles.panel}
-          initial={{ opacity: 0, x: activeTab === 'cosmetics' ? 0 : 20, y: activeTab === 'cosmetics' ? 20 : 0 }}
+          initial={{ opacity: 0, x: activeTab === 'cosmetics' ? 0 : 10, y: activeTab === 'cosmetics' ? 20 : 0 }}
           animate={{ opacity: 1, x: 0, y: 0 }}
-          exit={{ opacity: 0, x: -20, y: 0 }}
+          exit={{ opacity: 0, x: -10, y: 0 }}
           transition={{ duration: 0.3, ease: 'easeOut' }}
         >
           {activeTab === 'cosmetics' ? (
@@ -261,7 +259,6 @@ export default function LoadoutPage() {
               <button 
                 className={`${styles.btn} ${styles.btnPrimary}`}
                 onClick={handleConfirmPurchase}
-                style={{ backgroundColor: currentCategory?.color }}
               >
                 Confirmar
               </button>
@@ -319,32 +316,32 @@ function UpgradePanel({
   const isMax = currentLevel >= maxLevel;
 
   return (
-    <div className="upgradePanel">
-      <div className="upgradeHeader">
-        <div className="levelDisplay">
-          <motion.span className="currentLevel" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+    <div className={styles.upgradePanel}>
+      <div className={styles.upgradeHeader}>
+        <div className={styles.levelDisplay}>
+          <motion.span className={styles.currentLevel} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
             NÍVEL {currentLevel} / {maxLevel}
           </motion.span>
           <motion.div 
-            className="progressBar"
+            className={styles.progressBar}
             initial={{ opacity: 0, scaleX: 0 }}
             animate={{ opacity: 1, scaleX: currentLevel / maxLevel }}
             transition={{ duration: 0.6, delay: 0.2, ease: 'easeOut' }}
           >
             <motion.div 
-              className="progressFill"
+              className={styles.progressFill}
               style={{ backgroundColor: catInfo.color }}
             />
           </motion.div>
         </div>
         <motion.div 
-          className="nextCost"
+          className={styles.nextCost}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
         >
           {isMax ? (
-            <span className="maxLevel">MÁXIMO</span>
+            <span className={styles.maxLevel}>MÁXIMO</span>
           ) : (
             <>
               <svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2" aria-hidden="true">
@@ -357,17 +354,17 @@ function UpgradePanel({
         </motion.div>
       </div>
 
-      <div className="statsGrid">
+      <div className={styles.statsGrid}>
         {Object.entries(currentStats).map(([key, value]) => (
           <motion.div 
             key={key}
-            className="statCard"
+            className={styles.statCard}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, delay: 0.1 }}
           >
-            <span className="statLabel">{key.charAt(0).toUpperCase() + key.slice(1)}</span>
-            <span className="statValue" style={{ color: catInfo.color }}>
+            <span className={styles.statLabel}>{key.charAt(0).toUpperCase() + key.slice(1)}</span>
+            <span className={styles.statValue}>
               +{value.toFixed(value < 1 ? 2 : 1)}
             </span>
           </motion.div>
@@ -375,7 +372,7 @@ function UpgradePanel({
       </div>
 
       <motion.button
-        className={`upgradeBtn ${isMax ? 'disabled' : ''}`}
+        className={`${styles.upgradeBtn} ${isMax ? styles.disabled : ''}`}
         onClick={() => !isMax && onUpgrade(category)}
         disabled={isMax}
         aria-disabled={isMax}
@@ -389,7 +386,7 @@ function UpgradePanel({
       </motion.button>
 
       <motion.div 
-        className="description"
+        className={styles.description}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.4 }}
@@ -417,43 +414,42 @@ function CosmeticsPanel({
   };
 
   return (
-    <div className="cosmeticsPanel">
-      <div className="cosmeticSlots">
+    <div className={styles.cosmeticsPanel}>
+      <div className={styles.cosmeticSlots}>
         {COSMETIC_SLOTS.map((slot, index) => {
           const slotCosmetics = COSMETICS_DATA.filter(c => c.slot === slot.id);
           return (
             <motion.div 
               key={slot.id}
-              className="cosmeticSlot"
+              className={styles.cosmeticSlot}
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: index * 0.08 }}
             >
-              <h3 className="slotTitle">
-                <span className="slotIcon">{slot.icon}</span>
+              <h3 className={styles.slotTitle}>
+                <span className={styles.slotIcon}>{slot.icon}</span>
                 {slot.label}
               </h3>
-              <div className="cosmeticGrid">
+              <div className={styles.cosmeticGrid}>
                 {slotCosmetics.map((cosmetic) => {
                   const unlocked = isUnlocked(cosmetic.id);
                   const equipped = isEquipped(cosmetic.id);
                   return (
                     <motion.button
                       key={cosmetic.id}
-                      className={`cosmeticCard ${equipped ? 'equipped' : ''} ${!unlocked ? 'locked' : ''}`}
+                      className={`${styles.cosmeticCard} ${equipped ? styles.equipped : ''} ${!unlocked ? styles.locked : ''}`}
                       onClick={() => onCosmeticClick(cosmetic.id)}
-                      disabled={!unlocked && cosmetic.cost === 0}
                       whileHover={unlocked ? { scale: 1.05 } : undefined}
                       whileTap={unlocked ? { scale: 0.95 } : undefined}
                       style={{ borderColor: rarityColors[cosmetic.rarity] }}
                     >
-                      <span className="cosmeticPreview">{cosmetic.preview}</span>
-                      <span className="cosmeticName">{cosmetic.name}</span>
-                      <span className={`cosmeticRarity rarity-${cosmetic.rarity}`}>
+                      <span className={styles.cosmeticPreview}>{cosmetic.preview}</span>
+                      <span className={styles.cosmeticName}>{cosmetic.name}</span>
+                      <span className={`${styles.cosmeticRarity} ${styles[`rarity-${cosmetic.rarity}`]}`}>
                         {RARITY_LABELS[cosmetic.rarity]}
                       </span>
                       {!unlocked && cosmetic.cost > 0 && (
-                        <span className="cosmeticCost">
+                        <span className={styles.cosmeticCost}>
                           <svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2" aria-hidden="true">
                             <circle cx="12" cy="12" r="10" />
                             <path d="M12 6v6l4 2" />
@@ -461,7 +457,7 @@ function CosmeticsPanel({
                           {cosmetic.cost}
                         </span>
                       )}
-                      {equipped && <span className="equippedBadge">EQUIPADO</span>}
+                      {equipped && <span className={styles.equippedBadge}>EQUIPADO</span>}
                     </motion.button>
                   );
                 })}
@@ -470,7 +466,7 @@ function CosmeticsPanel({
           );
         })}
       </div>
-      <motion.p className="cosmeticsHint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
+      <motion.p className={styles.cosmeticsHint} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
         Cosméticos não afetam atributos de combate. Apenas aparência visual.
       </motion.p>
     </div>

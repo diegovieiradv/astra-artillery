@@ -1,18 +1,28 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
 import { MISSIONS, MISSION_CATEGORIES, MissionConfig, MissionProgress } from '@/game/data/missions';
+import { LEVELS, type RegionId } from '@/game/data/levels';
+import { CHARACTERS } from '@/game/characters/registry';
 import styles from './page.module.css';
+
+const REGION_LABELS: Record<RegionId, string> = {
+  green_valley: 'Vale Verde', crystal_desert: 'Deserto de Cristal',
+  frozen_peaks: 'Picos Gelados', ember_lands: 'Terras de Brasa',
+  sky_kingdom: 'Reino Celeste', dark_citadel: 'Cidadela Sombria',
+};
 
 export default function MissionsPage() {
   const {
     playerLevel,
+    unlockedLevels,
+    completedLevels,
+    characterMastery,
     missions,
     completedMissions,
-    getMissionProgress,
     claimMissionReward,
   } = useGameStore();
 
@@ -20,7 +30,15 @@ export default function MissionsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedMission, setSelectedMission] = useState<MissionConfig | null>(null);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
   useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    if (!selectedMission) return;
+    lastFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialogRef.current?.querySelector('button')?.focus();
+    return () => { lastFocus.current?.focus(); };
+  }, [selectedMission]);
 
   if (!mounted) {
     return (
@@ -35,12 +53,23 @@ export default function MissionsPage() {
 
   const categories = ['all', ...new Set(MISSIONS.map(m => m.category))];
 
-  const isUnlocked = (mission: MissionConfig) => {
-    if (!mission.unlockRequirement) return true;
-    if (mission.unlockRequirement.type === 'level') {
-      return playerLevel >= (mission.unlockRequirement.value as number);
+  const lockLabel = (mission: MissionConfig) => {
+    const requirement = mission.unlockRequirement;
+    if (!requirement || completedMissions.includes(mission.id)) return '';
+    const value = String(requirement.value);
+    switch (requirement.type) {
+      case 'level': return playerLevel >= Number(value) ? '' : `Nível ${value}`;
+      case 'region': return LEVELS.some(level => level.regionId === value &&
+        (!level.unlockRequirement || unlockedLevels.includes(level.arenaId) || completedLevels[level.arenaId]))
+        ? '' : REGION_LABELS[value as RegionId] ?? 'Região bloqueada';
+      case 'character_mastery': {
+        const [id, level] = value.split(':');
+        return (characterMastery[id]?.level ?? 1) >= Number(level) ? ''
+          : `Maestria ${level}: ${CHARACTERS[id]?.name ?? id}`;
+      }
+      case 'mission': return completedMissions.includes(value) ? ''
+        : MISSIONS.find(item => item.id === value)?.name ?? 'Missão anterior';
     }
-    return true;
   };
 
   const getProgress = (mission: MissionConfig): MissionProgress | undefined => {
@@ -74,6 +103,7 @@ export default function MissionsPage() {
       </header>
 
       <main className={styles.main}>
+        <p className={styles.notice}>Consulte os objetivos e as recompensas. Nesta versão, as batalhas ainda não atualizam o progresso automaticamente.</p>
         <nav className={styles.tabs} role="tablist">
           {categories.map((cat) => {
             const info = cat === 'all'
@@ -86,7 +116,6 @@ export default function MissionsPage() {
                 onClick={() => setSelectedCategory(cat)}
                 role="tab"
                 aria-selected={selectedCategory === cat}
-                style={selectedCategory === cat ? { borderColor: info.color, color: info.color } : undefined}
               >
                 <span aria-hidden="true">{info.icon}</span>
                 {info.label}
@@ -98,7 +127,8 @@ export default function MissionsPage() {
         <div className={styles.list}>
           <AnimatePresence mode="wait">
             {filteredMissions.map((mission) => {
-              const unlocked = isUnlocked(mission);
+              const lock = lockLabel(mission);
+              const unlocked = !lock;
               const progress = getProgress(mission);
               const claimable = isClaimable(mission);
               const completed = progress?.completed || false;
@@ -112,6 +142,12 @@ export default function MissionsPage() {
                   exit={{ opacity: 0, y: -12 }}
                   className={`${styles.card} ${!unlocked ? styles.locked : ''} ${completed ? styles.completed : ''} ${claimable ? styles.claimable : ''}`}
                   onClick={() => unlocked && setSelectedMission(mission)}
+                  onKeyDown={(event) => {
+                    if (unlocked && (event.key === 'Enter' || event.key === ' ')) {
+                      event.preventDefault();
+                      setSelectedMission(mission);
+                    }
+                  }}
                   role="button"
                   tabIndex={unlocked ? 0 : -1}
                   aria-disabled={!unlocked}
@@ -123,7 +159,7 @@ export default function MissionsPage() {
                     <div className={styles.cardHeader}>
                       <h3 className={styles.cardTitle}>{mission.name}</h3>
                       {completed && !progress?.claimed && (
-                        <span className={styles.claimableBadge}>Reivindicar</span>
+                        <span className={styles.claimableBadge}>Resgatar</span>
                       )}
                       {progress?.claimed && (
                         <span className={styles.claimedBadge}>✓</span>
@@ -133,11 +169,11 @@ export default function MissionsPage() {
                     <div className={styles.cardRewards}>
                       {mission.rewards.map((reward, i) => (
                         <span key={i} className={styles.rewardTag}>
-                          {reward.type === 'currency' && `+${reward.quantity} Credits`}
+                          {reward.type === 'currency' && `+${reward.quantity} créditos Astra`}
                           {reward.type === 'xp' && `+${reward.quantity} XP`}
-                          {reward.type === 'lore' && 'Lore'}
+                          {reward.type === 'lore' && 'História'}
                           {reward.type === 'cosmetic' && 'Cosmético'}
-                          {reward.type === 'skin' && 'Skin'}
+                          {reward.type === 'skin' && 'Visual'}
                           {reward.type === 'title' && 'Título'}
                         </span>
                       ))}
@@ -145,7 +181,7 @@ export default function MissionsPage() {
                   </div>
                   {!unlocked && (
                     <div className={styles.lockedLabel}>
-                      🔒 Nível {mission.unlockRequirement?.value}
+                      🔒 {lock}
                     </div>
                   )}
                 </motion.div>
@@ -171,6 +207,17 @@ export default function MissionsPage() {
                 onClick={(e) => e.stopPropagation()}
                 role="dialog"
                 aria-label={selectedMission.name}
+                ref={dialogRef}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setSelectedMission(null);
+                  if (event.key !== 'Tab') return;
+                  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+                  if (!buttons.length) return;
+                  const first = buttons[0];
+                  const last = buttons[buttons.length - 1];
+                  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+                  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+                }}
               >
                 <h2>{selectedMission.name}</h2>
                 <p>{selectedMission.description}</p>
@@ -199,11 +246,11 @@ export default function MissionsPage() {
                   <h3>Recompensas</h3>
                   {selectedMission.rewards.map((reward, i) => (
                     <span key={i} className={styles.rewardTag}>
-                      {reward.type === 'currency' && `+${reward.quantity} Credits`}
+                      {reward.type === 'currency' && `+${reward.quantity} créditos Astra`}
                       {reward.type === 'xp' && `+${reward.quantity} XP`}
-                      {reward.type === 'lore' && 'Lore'}
+                      {reward.type === 'lore' && 'História'}
                       {reward.type === 'cosmetic' && 'Cosmético'}
-                      {reward.type === 'skin' && 'Skin'}
+                      {reward.type === 'skin' && 'Visual'}
                       {reward.type === 'title' && 'Título'}
                     </span>
                   ))}
@@ -224,7 +271,7 @@ export default function MissionsPage() {
                       }}
                       className={styles.claimBtn}
                     >
-                      REIVINDICAR
+                      Resgatar recompensa
                     </button>
                   )}
                 </div>

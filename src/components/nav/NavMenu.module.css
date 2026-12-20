@@ -1,28 +1,81 @@
 .fab {
-  position: fixed; bottom: 20px; right: 20px; width: 52px; height: 48px;
-  border-radius: 13px; background: var(--astra-gold); border: 3px solid var(--astra-ink);
-  box-shadow: 0 4px 0 var(--astra-rust); cursor: pointer;
-  display: grid; place-items: center; z-index: 1000;
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right));
+  width: 52px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  z-index: 1000;
+  border: 3px solid var(--astra-ink);
+  border-radius: 13px 10px 13px 10px;
+  background: #ffcc76;
+  box-shadow: 0 4px 0 var(--astra-rust), inset 0 0 0 2px #ffe5ac;
+  cursor: pointer;
 }
 .fab:hover { background: #ffe4a2; }
 .fabIcon { width: 24px; height: 24px; color: var(--astra-ink); }
 .fabOpen { transform: rotate(90deg); }
 .backdrop { position: fixed; inset: 0; background: #241322a8; z-index: 998; }
 .nav {
-  position: fixed; top: 0; right: 0; width: min(340px, 94%); height: 100dvh;
-  background: var(--astra-paper); border-left: 4px solid var(--astra-ink);
-  box-shadow: -7px 0 #281a2b99; z-index: 999; overflow: auto; color: var(--astra-ink);
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(24rem, 94%);
+  height: 100dvh;
+  z-index: 999;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--astra-ink);
+  background:
+    repeating-linear-gradient(2deg, transparent 0 9px, #b4815414 9px 10px),
+    linear-gradient(145deg, #fff2d1, #ebc490 82%);
+  border-left: 4px solid var(--astra-ink);
+  box-shadow: -7px 0 #281a2b99, inset 3px 0 #f8e1bb;
+  padding: max(7px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px 8px;
 }
 .navHeader {
-  display: flex; align-items: center; gap: 12px; padding: 20px;
-  background: #f3cd92; border-bottom: 3px solid #ab694c;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  background: linear-gradient(110deg, #fbd592, #e9ae72);
+  border: 2px solid #9f5d49;
+  border-radius: 12px 9px 12px 9px;
+  box-shadow: 0 3px #c48354;
 }
-.navLogo { width: 34px; height: 34px; }
-.navTitle { font-size: 1.14rem; font-weight: 950; letter-spacing: .12em; color: var(--astra-ink); }
-.navItems { display: grid; gap: 4px; padding: 12px 12px 80px; }
+.navLogo { width: 32px; height: 32px; }
+.navTitle { font-size: 1.13rem; font-weight: 950; letter-spacing: .12em; }
+.navItems { display: grid; gap: 4px; padding: 9px 0 68px; }
 .navItem {
-  display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 9px;
-  color: var(--astra-ink); text-decoration: none; font-size: .95rem; font-weight: 800; border: 2px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 8px;
+  min-width: 0;
+  min-height: 40px;
+  border-radius: 10px 8px 10px 8px;
+  color: var(--astra-ink);
+  text-decoration: none;
+  font-size: .89rem;
+  font-weight: 830;
+  line-height: 1.15;
+  border: 2px solid #c19469;
+  background: #fff4d8;
+  box-shadow: 0 2px #d3a165;
 }
-.navItem:hover, .navItemActive { background: #f6d18b; color: var(--astra-ink); border-color: #9e6054; }
-.navItemIcon { width: 20px; height: 20px; flex-shrink: 0; color: #88433d; }
+.navItem:hover, .navItemActive { background: #ffda87; border-color: #8e5346; color: var(--astra-ink); }
+.navItemIcon { width: 19px; height: 19px; flex: 0 0 19px; color: #88433d; }
+.navItem:focus-visible, .fab:focus-visible { outline: 3px dashed #6f3b67; outline-offset: 2px; }
+@media (max-height: 740px) and (orientation: landscape) {
+  .nav { width: min(34rem, 94%); }
+  .navItems { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-height: 450px) and (orientation: landscape) {
+  .nav { padding-block: 5px; }
+  .navLogo { width: 23px; height: 23px; }
+  .navHeader { min-height: 41px; padding: 3px 8px; padding-inline-end: 60px; }
+  .navItems { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 7px 5px; gap: 4px 6px; }
+  .navItem { min-height: 44px; padding: 3px 6px; font-size: .76rem; }
+  .navItemIcon { flex-basis: 16px; }
+  .fab[aria-expanded='true'] { bottom: auto; top: max(6px, env(safe-area-inset-top)); width: 46px; height: 38px; }
+}

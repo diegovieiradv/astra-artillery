@@ -16,7 +16,8 @@ interface LoadoutPreset {
 }
 
 const STORAGE_KEY = 'astra-artillery-loadouts';
-const PROJECTILE_OPTIONS = ['normal', 'piercing', 'bouncing', 'cluster'];
+const PROJECTILE_LABELS: Record<string, string> = { normal: 'Normal', piercing: 'Perfurante', bouncing: 'Saltitante', cluster: 'Explosivo' };
+const PROJECTILE_OPTIONS = Object.keys(PROJECTILE_LABELS);
 
 function getLoadouts(): LoadoutPreset[] {
   if (typeof window === 'undefined') return [];
@@ -103,6 +104,7 @@ export default function LoadoutsPage() {
             className={styles.input}
             type="text"
             placeholder="Nome do preset"
+            aria-label="Nome do preset"
             value={formName}
             onChange={e => setFormName(e.target.value)}
             maxLength={30}
@@ -112,6 +114,7 @@ export default function LoadoutsPage() {
               <button
                 key={c.id}
                 className={`${styles.charBtn} ${formCharacter === c.id ? styles.charBtnActive : ''}`}
+                aria-pressed={formCharacter === c.id}
                 onClick={() => setFormCharacter(c.id)}
               >
                 {c.name}
@@ -123,9 +126,10 @@ export default function LoadoutsPage() {
               <button
                 key={p}
                 className={`${styles.projBtn} ${formProjectile === p ? styles.projBtnActive : ''}`}
+                aria-pressed={formProjectile === p}
                 onClick={() => setFormProjectile(p)}
               >
-                {p === 'normal' ? 'Normal' : p === 'piercing' ? 'Perfurante' : p === 'bouncing' ? 'Saltitante' : 'Explosivo'}
+                {PROJECTILE_LABELS[p]}
               </button>
             ))}
           </div>
@@ -155,7 +159,7 @@ export default function LoadoutsPage() {
                   <div className={styles.loadoutInfo}>
                     <span className={styles.loadoutName}>{loadout.name}</span>
                     <span className={styles.loadoutChar}>{char?.name || loadout.characterId}</span>
-                    <span className={styles.loadoutProj}>{loadout.projectile}</span>
+                    <span className={styles.loadoutProj}>{PROJECTILE_LABELS[loadout.projectile] ?? loadout.projectile}</span>
                   </div>
                   <div className={styles.loadoutActions}>
                     <button className={styles.editBtn} onClick={() => handleEdit(loadout)}>Editar</button>

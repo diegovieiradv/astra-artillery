@@ -1,36 +1,32 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { getAllCharacters } from '@/game/characters/registry';
 import { useBattleStore } from '@/stores/gameStore';
-import { seededRandom } from '@/utils/seeds';
 import styles from './page.module.css';
 
 type BracketSize = 4 | 8;
-type TournamentState = 'setup' | 'bracket' | 'match' | 'finished';
+type TournamentState = 'setup' | 'bracket';
 
 interface TournamentMatch {
   id: string;
   round: number;
   player1Id: string;
   player2Id: string;
-  winnerId?: string;
 }
 
 function generateBracket(characters: string[], size: BracketSize): TournamentMatch[] {
   const selected = characters.slice(0, size);
   const matches: TournamentMatch[] = [];
-  const rng = seededRandom(Date.now());
   for (let i = 0; i < selected.length; i += 2) {
     matches.push({
       id: `r0-${i / 2}`,
       round: 0,
       player1Id: selected[i],
       player2Id: selected[i + 1] || selected[0],
-      winnerId: undefined,
     });
   }
   return matches;
@@ -40,17 +36,16 @@ export default function TournamentPage() {
   const router = useRouter();
   const { setBattleConfig } = useBattleStore();
   const characters = getAllCharacters();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [bracketSize, setBracketSize] = useState<BracketSize>(4);
   const [state, setState] = useState<TournamentState>('setup');
   const [matches, setMatches] = useState<TournamentMatch[]>([]);
-  const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
-  const [champion, setChampion] = useState<string | null>(null);
 
   const handleStart = () => {
     const charIds = characters.map(c => c.id);
     const bracket = generateBracket(charIds, bracketSize);
     setMatches(bracket);
-    setCurrentMatchIndex(0);
     setState('bracket');
   };
 
@@ -63,42 +58,8 @@ export default function TournamentPage() {
       levelId: 'arena_1',
       difficulty: 'normal',
     });
+    try { sessionStorage.setItem('astra-current-battle', JSON.stringify({ playerId: player.id, cpuId: enemy.id, levelId: 'arena_1' })); } catch {}
     router.push('/game?tournament=1');
-  };
-
-  const handleMatchResult = (matchId: string, winnerId: string) => {
-    const updated = matches.map(m =>
-      m.id === matchId ? { ...m, winnerId } : m
-    );
-    setMatches(updated);
-
-    const currentMatch = updated.find(m => m.id === matchId);
-    if (!currentMatch) return;
-
-    const roundMatches = updated.filter(m => m.round === currentMatch.round);
-    const allDecided = roundMatches.every(m => m.winnerId);
-    if (!allDecided) return;
-
-    const currentRound = currentMatch.round;
-    const nextRound = currentRound + 1;
-    const winners = roundMatches.map(m => m.winnerId!);
-    if (winners.length === 1) {
-      setChampion(winners[0]);
-      setState('finished');
-      return;
-    }
-    const nextMatches: TournamentMatch[] = [];
-    for (let i = 0; i < winners.length; i += 2) {
-      nextMatches.push({
-        id: `r${nextRound}-${i / 2}`,
-        round: nextRound,
-        player1Id: winners[i],
-        player2Id: winners[i + 1] || winners[0],
-      });
-    }
-    setMatches([...updated, ...nextMatches]);
-    const nextIndex = updated.length;
-    setCurrentMatchIndex(nextIndex);
   };
 
   return (
@@ -109,7 +70,7 @@ export default function TournamentPage() {
             <path d="M19 12H5M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </Link>
-        <h1 className={styles.title}>TORNEIO LOCAL</h1>
+        <h1 className={styles.title}>Torneio local</h1>
         <div style={{ width: 40 }} />
       </header>
 
@@ -120,99 +81,64 @@ export default function TournamentPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            <h2 className={styles.cardTitle}>CONFIGURAR TORNEIO</h2>
+            <img className={styles.cover} src="/maps/arena_4_bg.svg" alt="" />
+            <h2 className={styles.cardTitle}>Monte a chave</h2>
             <div className={styles.sizeSelect}>
               <button
                 className={`${styles.sizeBtn} ${bracketSize === 4 ? styles.sizeBtnActive : ''}`}
-                onClick={() => setBracketSize(4)}
+                onClick={() => setBracketSize(4)} disabled={!mounted} aria-pressed={bracketSize === 4}
               >
-                4 Jogadores
+                4 personagens
               </button>
               <button
                 className={`${styles.sizeBtn} ${bracketSize === 8 ? styles.sizeBtnActive : ''}`}
-                onClick={() => setBracketSize(8)}
+                onClick={() => setBracketSize(8)} disabled={!mounted} aria-pressed={bracketSize === 8}
               >
-                8 Jogadores
+                8 personagens
               </button>
             </div>
             <p className={styles.setupInfo}>
-              Jogadores: {characters.slice(0, bracketSize).map(c => c.name).join(', ')}
+              Personagens: {characters.slice(0, bracketSize).map(c => c.name).join(', ')}
             </p>
+            <p className={styles.setupInfo}>Confrontos de exibição contra o computador. A classificação e o avanço de rodadas ainda não estão ativos.</p>
             <motion.button
               className={styles.startBtn}
               onClick={handleStart}
+              disabled={!mounted}
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
             >
-              INICIAR TORNEIO
+              Montar chave
             </motion.button>
           </motion.div>
         )}
 
         {state === 'bracket' && (
-          <div className={styles.bracketSection}>
-            <h2 className={styles.cardTitle}>CHAVE</h2>
+          <section className={styles.bracketSection} aria-labelledby="tournament-bracket">
+            <h2 id="tournament-bracket" className={styles.cardTitle}>Chave de exibição</h2>
+            <p>Escolha um confronto contra o computador. Os resultados não alteram a chave.</p>
             <div className={styles.bracket}>
-              {matches.map((match) => {
+              {matches.map((match, index) => {
                 const p1 = characters.find(c => c.id === match.player1Id);
                 const p2 = characters.find(c => c.id === match.player2Id);
-                const isActive = !match.winnerId && match.id === matches[currentMatchIndex]?.id;
                 return (
-                  <div
-                    key={match.id}
-                    className={`${styles.matchCard} ${isActive ? styles.matchActive : ''} ${match.winnerId ? styles.matchDone : ''}`}
-                  >
-                    <div className={styles.matchRound}>R{match.round + 1}</div>
+                  <div key={match.id} className={styles.matchCard}>
+                    <div className={styles.matchRound}>Confronto {index + 1}</div>
                     <div className={styles.matchPlayers}>
-                      <div className={`${styles.matchPlayer} ${match.winnerId === match.player1Id ? styles.matchWinner : ''}`}>
-                        {p1?.name || match.player1Id}
-                      </div>
-                      <span className={styles.vs}>VS</span>
-                      <div className={`${styles.matchPlayer} ${match.winnerId === match.player2Id ? styles.matchWinner : ''}`}>
-                        {p2?.name || match.player2Id}
-                      </div>
+                      <span className={styles.matchPlayer}>{p1?.name}</span>
+                      <span className={styles.vs}>×</span>
+                      <span className={styles.matchPlayer}>{p2?.name}</span>
                     </div>
-                    {isActive && (
-                      <button
-                        className={styles.playBtn}
-                        onClick={() => handleStartMatch(match)}
-                      >
-                        JOGAR
-                      </button>
-                    )}
-                    {match.winnerId && (
-                      <div className={styles.matchResult}>
-                        Vencedor: {characters.find(c => c.id === match.winnerId)?.name}
-                      </div>
-                    )}
+                    <button className={styles.playBtn} onClick={() => handleStartMatch(match)}
+                      aria-label={`Jogar confronto: ${p1?.name} contra ${p2?.name}`}>
+                      Jogar confronto
+                    </button>
                   </div>
                 );
               })}
             </div>
-          </div>
-        )}
-
-        {state === 'finished' && champion && (
-          <motion.div
-            className={styles.trophyCard}
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, type: 'spring' }}
-          >
-            <div className={styles.trophyIcon}>🏆</div>
-            <h2 className={styles.championName}>
-              {characters.find(c => c.id === champion)?.name}
-            </h2>
-            <p className={styles.championTitle}>CAMPEAO DO TORNEIO!</p>
-            <motion.button
-              className={styles.startBtn}
-              onClick={() => { setState('setup'); setChampion(null); setMatches([]); }}
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-            >
-              NOVO TORNEIO
-            </motion.button>
-          </motion.div>
+            <button className={styles.startBtn} onClick={() => setState('setup')}>Montar outra chave</button>
+          </section>
         )}
       </main>
     </div>

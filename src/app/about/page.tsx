@@ -12,7 +12,7 @@ export default function AboutPage() {
             <path d="M19 12H5M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </Link>
-        <h1 className={styles.title}>SOBRE</h1>
+        <h1 className={styles.title}>Sobre</h1>
       </header>
 
       <main className={styles.main}>
@@ -24,16 +24,16 @@ export default function AboutPage() {
             </svg>
             Sobre o Jogo
           </h2>
-          
+
           <div className={styles.content}>
             <p>
-              <strong>Astra Artillery</strong> é um jogo web original de artilharia 2D em turnos, 
-              desenvolvido como projeto independente. O jogador controla um aventureiro em arenas 
+              <strong>Astra Artillery</strong> é um jogo web original de artilharia 2D em turnos,
+              desenvolvido como projeto independente. O jogador controla um aventureiro em arenas
               laterais e deve calcular ângulo, potência e vento para derrotar o oponente.
             </p>
             <p>
-              O jogo possui modo campanha com história original, 4 personagens jogáveis com 
-              habilidades únicas, sistema de física arcade para trajetórias balísticas, 
+              O jogo possui modo campanha com história original, 10 personagens jogáveis com
+              habilidades únicas, sistema de física arcade para trajetórias balísticas,
               inteligência artificial para batalhas solo e suporte completo para desktop e mobile.
             </p>
           </div>
@@ -49,7 +49,7 @@ export default function AboutPage() {
             </svg>
             Créditos
           </h2>
-          
+
           <dl className={styles.creditsList}>
             <div>
               <dt>Desenvolvimento</dt>
@@ -64,12 +64,12 @@ export default function AboutPage() {
               <dd>TypeScript, React, Next.js, Phaser 3</dd>
             </div>
             <div>
-              <dt>Arte & Design</dt>
+              <dt>Arte e design</dt>
               <dd>SVG Original, CSS</dd>
             </div>
             <div>
               <dt>Música & SFX</dt>
-              <dd>Placeholders (substituir por assets originais)</dd>
+              <dd>Trilhas e efeitos produzidos para Astra</dd>
             </div>
           </dl>
         </section>
@@ -82,7 +82,7 @@ export default function AboutPage() {
             </svg>
             Tecnologias
           </h2>
-          
+
           <ul className={styles.techList}>
             <li><strong>Next.js 15</strong> — App Router, Server Components</li>
             <li><strong>React 18</strong> — UI, Hooks, Estado</li>
@@ -101,20 +101,20 @@ export default function AboutPage() {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
-            Licença & Direitos
+            Licença e direitos
           </h2>
-          
+
           <div className={styles.content}>
             <p>
-              <strong>Astra Artillery</strong> é um jogo original. Todos os assets visuais, sonoros, 
+              <strong>Astra Artillery</strong> é um jogo original. Todos os assets visuais, sonoros,
               código e design foram criados especificamente para este projeto.
             </p>
             <p>
-              <strong>Não utiliza</strong> assets, código, personagens, nomes ou qualquer 
+              <strong>Não utiliza</strong> assets, código, personagens, nomes ou qualquer
               propriedade intelectual de jogos existentes como DDTank ou similares.
             </p>
             <p>
-              O nome "Astra Artillery" é um título provisório (<em>working title</em>) e não 
+              O nome "Astra Artillery" é um título provisório (<em>working title</em>) e não
               representa uma marca registrada.
             </p>
           </div>
@@ -128,8 +128,8 @@ export default function AboutPage() {
             </svg>
             Versão
           </h2>
-          
-          <p className={styles.version}>v0.1.0-alpha — Desenvolvimento ativo</p>
+
+          <p className={styles.version}>Em desenvolvimento</p>
         </section>
       </main>
     </div>

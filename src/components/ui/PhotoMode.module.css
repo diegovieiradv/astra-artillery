@@ -1,58 +1,17 @@
 .toggleBtn {
-  position: fixed;
-  bottom: 16px;
-  right: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  border: 1px solid #334155;
-  background: rgba(15, 23, 42, 0.8);
-  color: #94a3b8;
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  flex: 0 0 36px;
+  border-radius: 9px 7px 9px 7px;
+  border: 2px solid #a4716a;
+  background: #4c2e44;
+  color: #f4dcbb;
   cursor: pointer;
-  z-index: 900;
-  transition: all 0.2s ease;
-  backdrop-filter: blur(8px);
+  box-shadow: 0 2px #2a1b2b;
+  pointer-events: auto;
 }
-
-.toggleBtn:hover {
-  border-color: #475569;
-  color: #e2e8f0;
-}
-
-.toggleActive {
-  border-color: #fbbf24;
-  color: #fbbf24;
-  background: rgba(251, 191, 36, 0.1);
-}
-
-.indicator {
-  position: fixed;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  background: rgba(251, 191, 36, 0.15);
-  border: 1px solid rgba(251, 191, 36, 0.3);
-  border-radius: 20px;
-  color: #fbbf24;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  z-index: 1001;
-}
-
-.cameraIcon {
-  font-size: 1rem;
-}
-
-/* Photo mode hides HUD elements */
-
-@media (prefers-reduced-motion: reduce) {
-  .indicator { animation: none; }
-}
+.toggleBtn:hover { border-color: #ffd481; color: #fff2d0; }
+.toggleBtn[aria-pressed='true'] { background: #ffcb73; color: #402a3c; border-color: #7c524f; }
+.toggleBtn:focus-visible { outline: 2px dashed #ffd481; outline-offset: 2px; }

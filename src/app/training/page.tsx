@@ -1,209 +1,126 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
-import { TRAINING_MODES, TrainingModeConfig } from '@/game/data/trainingMode';
+import { TRAINING_MODES, type TrainingModeConfig } from '@/game/data/trainingMode';
 import styles from './page.module.css';
 
-const CATEGORY_INFO: Record<string, { label: string; icon: string; color: string }> = {
-  angle: { label: 'Ângulo', icon: '📐', color: '#60a5fa' },
-  power: { label: 'Potência', icon: '💪', color: '#f87171' },
-  wind: { label: 'Vento', icon: '🌬️', color: '#34d399' },
-  projectile: { label: 'Projéteis', icon: '💣', color: '#fbbf24' },
-  combined: { label: 'Combinado', icon: '⚡', color: '#a78bfa' },
+const CATEGORIES: Record<string, { label: string; icon: string }> = {
+  all: { label: 'Todos', icon: '✦' },
+  angle: { label: 'Ângulo', icon: '◺' },
+  power: { label: 'Potência', icon: '⚡' },
+  wind: { label: 'Vento', icon: '≋' },
+  projectile: { label: 'Projéteis', icon: '◎' },
+  combined: { label: 'Combinado', icon: '✧' },
 };
 
-const DIFFICULTY_INFO: Record<string, { label: string; color: string }> = {
-  beginner: { label: 'Iniciante', color: '#4ade80' },
-  intermediate: { label: 'Intermediário', color: '#fbbf24' },
-  advanced: { label: 'Avançado', color: '#f87171' },
+const DIFFICULTIES: Record<string, string> = {
+  beginner: 'Iniciante', intermediate: 'Intermediário', advanced: 'Avançado',
 };
+
+function ModeDetails({ mode, close }: { mode: TrainingModeConfig; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const item = dialog.current;
+    item?.showModal();
+    return () => item?.close();
+  }, []);
+
+  function dismiss() {
+    // Close while still in the DOM so the browser restores the invoking button's focus.
+    dialog.current?.close();
+    close();
+  }
+
+  return (
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby="training-mode-title"
+      onCancel={(event) => { event.preventDefault(); dismiss(); }}>
+      <p className={styles.dialogKicker}>Ficha de treinamento</p>
+      <h2 id="training-mode-title">{mode.name}</h2>
+      <p>{mode.description}</p>
+      <section>
+        <h3>Objetivos</h3>
+        <ul className={styles.objectives}>
+          {mode.objectives.map((obj) => <li key={obj.id}>{obj.description}{obj.optional && <small> · Opcional</small>}</li>)}
+        </ul>
+      </section>
+      <section>
+        <h3>Recompensas</h3>
+        <ul className={styles.rewards}>
+          {mode.rewards.map((reward, i) => (
+            <li key={i}>+{reward.value} {reward.type === 'xp' ? 'XP' : reward.type === 'currency' ? 'Créditos' : 'Maestria'}</li>
+          ))}
+        </ul>
+      </section>
+      <p className={styles.integration}>A integração dos exercícios com a arena ainda está em desenvolvimento.</p>
+      <footer className={styles.actions}>
+        <button autoFocus className="astra-button astra-button-light" type="button" onClick={dismiss}>Fechar</button>
+        <Link href={`/game?mode=training&level=${mode.id}`} className="astra-button" onClick={dismiss}>Iniciar treino</Link>
+      </footer>
+    </dialog>
+  );
+}
 
 export default function TrainingPage() {
   const { playerLevel, training } = useGameStore();
   const [mounted, setMounted] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [category, setCategory] = useState('all');
   const [selectedMode, setSelectedMode] = useState<TrainingModeConfig | null>(null);
-
   useEffect(() => { setMounted(true); }, []);
 
-  if (!mounted) {
-    return (
-      <div className={styles.page}>
-        <div className={styles.loading}>
-          <div className={styles.spinner} />
-          <p>Carregando treinamento...</p>
-        </div>
-      </div>
-    );
-  }
-
   const completedModes = training?.completedModes || [];
-  const categories = ['all', ...new Set(TRAINING_MODES.map(m => m.category))];
-
-  const filteredModes = selectedCategory === 'all'
-    ? TRAINING_MODES
-    : TRAINING_MODES.filter(m => m.category === selectedCategory);
-
-  const isUnlocked = (mode: TrainingModeConfig) => {
-    if (!mode.unlockRequirement) return true;
-    if (mode.unlockRequirement.type === 'level') {
-      return playerLevel >= (mode.unlockRequirement.value as number);
-    }
-    return true;
-  };
+  const categories = ['all', ...new Set(TRAINING_MODES.map((mode) => mode.category))];
+  const modes = category === 'all' ? TRAINING_MODES : TRAINING_MODES.filter((mode) => mode.category === category);
 
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <Link href="/" className={styles.backBtn} aria-label="Voltar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-            <path d="M19 12H5M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-        </Link>
-        <h1 className={styles.title}>TREINAMENTO</h1>
-        <div className={styles.stats}>
-          <span>{completedModes.length}/{TRAINING_MODES.length}</span>
+        <Link href="/" className="astra-button astra-button-light" aria-label="Voltar ao menu">← Menu</Link>
+        <div>
+          <p className="astra-kicker">Astra Artillery · Aprendizado</p>
+          <h1>Treinamento</h1>
+          <p>Conheça os exercícios para treinar pontaria, potência e vento.</p>
         </div>
+        {mounted && <span className={styles.progress}>{completedModes.length} / {TRAINING_MODES.length}<small>Concluídos</small></span>}
       </header>
-
       <main className={styles.main}>
-        <p className={styles.subtitle}>
-          Pratique suas habilidades sem penalizar progresso.
-        </p>
-
-        <nav className={styles.tabs} role="tablist">
-          {categories.map((cat) => {
-            const info = cat === 'all' ? { label: 'Todos', icon: '🎯', color: '#94a3b8' } : CATEGORY_INFO[cat];
-            return (
-              <button
-                key={cat}
-                className={`${styles.tab} ${selectedCategory === cat ? styles.tabActive : ''}`}
-                onClick={() => setSelectedCategory(cat)}
-                role="tab"
-                aria-selected={selectedCategory === cat}
-                style={selectedCategory === cat ? { borderColor: info.color, color: info.color } : undefined}
-              >
-                <span aria-hidden="true">{info.icon}</span>
-                {info.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className={styles.grid}>
-          <AnimatePresence mode="wait">
-            {filteredModes.map((mode) => {
-              const unlocked = isUnlocked(mode);
-              const completed = completedModes.includes(mode.id);
-              const catInfo = CATEGORY_INFO[mode.category];
-              const diffInfo = DIFFICULTY_INFO[mode.difficulty];
-
-              return (
-                <motion.div
-                  key={mode.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  className={`${styles.card} ${!unlocked ? styles.locked : ''} ${completed ? styles.completed : ''}`}
-                  onClick={() => unlocked && setSelectedMode(mode)}
-                  role="button"
-                  tabIndex={unlocked ? 0 : -1}
-                  aria-disabled={!unlocked}
-                  aria-label={`${mode.name} - ${unlocked ? (completed ? 'Concluído' : 'Disponível') : 'Bloqueado'}`}
-                >
-                  <div className={styles.cardHeader}>
-                    <span className={styles.cardIcon}>{catInfo.icon}</span>
-                    <span className={styles.cardDiff} style={{ color: diffInfo.color }}>
-                      {diffInfo.label}
-                    </span>
-                  </div>
-                  <h3 className={styles.cardTitle}>{mode.name}</h3>
-                  <p className={styles.cardDesc}>{mode.description}</p>
-                  <div className={styles.cardMeta}>
-                    <span>{mode.duration}min</span>
-                    <span>{mode.objectives.length} objetivos</span>
-                  </div>
-                  {completed && (
-                    <div className={styles.completedBadge}>✓ Concluído</div>
-                  )}
-                  {!unlocked && (
-                    <div className={styles.lockedOverlay}>
-                      🔒 Nível {mode.unlockRequirement?.value} necessário
-                    </div>
-                  )}
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-        </div>
-
-        <AnimatePresence>
-          {selectedMode && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className={styles.modal}
-              onClick={() => setSelectedMode(null)}
-            >
-              <motion.div
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.9, opacity: 0 }}
-                className={styles.modalContent}
-                onClick={(e) => e.stopPropagation()}
-                role="dialog"
-                aria-label={selectedMode.name}
-              >
-                <h2>{selectedMode.name}</h2>
-                <p>{selectedMode.description}</p>
-                
-                <div className={styles.objectivesList}>
-                  <h3>Objetivos</h3>
-                  {selectedMode.objectives.map((obj) => (
-                    <div key={obj.id} className={styles.objective}>
-                      <span className={obj.optional ? styles.optional : styles.required}>
-                        {obj.optional ? '○' : '●'}
+        {!mounted ? <p className={styles.loading} role="status">Carregando treinamento…</p> : (
+          <>
+            <div className={styles.filters} role="group" aria-label="Categorias de treino">
+              {categories.map((item) => (
+                <button type="button" key={item} aria-pressed={category === item} onClick={() => setCategory(item)}>
+                  <span aria-hidden="true">{CATEGORIES[item].icon}</span> {CATEGORIES[item].label}
+                </button>
+              ))}
+            </div>
+            <ul className={styles.grid} aria-label="Modos de treinamento">
+              {modes.map((mode) => {
+                const unlocked = mode.unlockRequirement?.type !== 'level' || playerLevel >= Number(mode.unlockRequirement.value);
+                const complete = completedModes.includes(mode.id);
+                return (
+                  <li key={mode.id}>
+                    <button type="button" disabled={!unlocked} className={styles.card}
+                      onClick={() => setSelectedMode(mode)}
+                      aria-label={`${mode.name} - ${unlocked ? (complete ? 'Concluído' : 'Disponível') : 'Bloqueado'}`}>
+                      <span className={styles.cardHeader}>
+                        <span className={styles.icon} aria-hidden="true">{CATEGORIES[mode.category].icon}</span>
+                        <span className={styles.difficulty} data-difficulty={mode.difficulty}>{DIFFICULTIES[mode.difficulty]}</span>
                       </span>
-                      <span>{obj.description}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className={styles.rewardsList}>
-                  <h3>Recompensas</h3>
-                  {selectedMode.rewards.map((reward, i) => (
-                    <span key={i} className={styles.rewardTag}>
-                      {reward.type === 'xp' && `+${reward.value} XP`}
-                      {reward.type === 'currency' && `+${reward.value} Credits`}
-                      {reward.type === 'mastery' && `+${reward.value} Mastery`}
-                    </span>
-                  ))}
-                </div>
-
-                <div className={styles.modalActions}>
-                  <button
-                    onClick={() => setSelectedMode(null)}
-                    className={styles.cancelBtn}
-                  >
-                    Fechar
-                  </button>
-                  <Link
-                    href={`/game?mode=training&level=${selectedMode.id}`}
-                    className={styles.startBtn}
-                    onClick={() => setSelectedMode(null)}
-                  >
-                    INICIAR TREINO
-                  </Link>
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                      <strong>{mode.name}</strong>
+                      <span className={styles.description}>{mode.description}</span>
+                      <span className={styles.meta}>{mode.duration} min · {mode.objectives.length} objetivos</span>
+                      {!unlocked ? <span className={styles.locked}>Bloqueado · Nível {mode.unlockRequirement?.value}</span>
+                        : complete && <span className={styles.completed}>✓ Concluído</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
       </main>
+      {selectedMode && <ModeDetails mode={selectedMode} close={() => setSelectedMode(null)} />}
     </div>
   );
 }

@@ -55,20 +55,20 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       const t = getI18n().t;
 
       return (
-        <div className="min-h-[200px] flex items-center justify-center p-8 bg-slate-900 rounded-lg border border-red-500/50">
+        <div className="mx-auto mt-12 flex min-h-[220px] w-[min(34rem,92vw)] items-center justify-center rounded-[22px] border-[3px] border-[var(--astra-ink)] bg-[var(--astra-paper)] p-6 text-[var(--astra-ink)] shadow-[0_5px_0_var(--astra-rust)]" role="alert">
           <div className="text-center max-w-md">
             <div className="text-4xl mb-4">⚠️</div>
-            <h2 className="text-xl font-bold text-white mb-2">{t('loading.loadError')}</h2>
-            <p className="text-slate-400 mb-4">
+            <h2 className="mb-2 text-xl font-black">{t('loading.loadError')}</h2>
+            <p className="mb-4 text-[#663f4d]">
               {t('common.error')}. {t('common.back')} ou {t('common.retry')}.
             </p>
 
             {this.props.showDetails && this.state.error && (
               <details className="mb-4 text-left">
-                <summary className="text-sm text-slate-500 cursor-pointer hover:text-slate-300">
+                <summary className="cursor-pointer text-sm text-[#713f49]">
                   {t('loading.loadError')} — Details
                 </summary>
-                <pre className="mt-2 p-3 bg-slate-800 rounded text-xs text-red-400 overflow-auto">
+                <pre className="mt-2 overflow-auto rounded border border-[#ae704d] bg-[#f4d49e] p-3 text-xs text-[#632d37]">
                   {this.state.error.message}
                   {this.state.errorInfo?.componentStack}
                 </pre>
@@ -78,13 +78,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <div className="flex gap-3 justify-center">
               <button
                 onClick={this.handleReset}
-                className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg transition-colors"
+                className="astra-button" type="button"
               >
                 {t('loading.tryAgain')}
               </button>
               <button
-                onClick={() => window.location.reload()}
-                className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors"
+                onClick={() => window.location.assign('/')}
+                className="astra-button astra-button-light" type="button"
               >
                 {t('common.back')}
               </button>

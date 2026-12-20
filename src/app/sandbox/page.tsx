@@ -3,8 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { getAllCharacters, CHARACTER_ROLES } from '@/game/characters/registry';
+import { getAllCharacters } from '@/game/characters/registry';
 import { useBattleStore } from '@/stores/gameStore';
 import styles from './page.module.css';
 
@@ -47,42 +46,43 @@ export default function SandboxPage() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <Link href="/" className={styles.backBtn} aria-label="Voltar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-            <path d="M19 12H5M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-        </Link>
-        <h1 className={styles.title}>SANDBOX</h1>
-        <div style={{ width: 40 }} />
+        <Link href="/" className="astra-button astra-button-light" aria-label="Voltar ao menu">← Menu</Link>
+        <div>
+          <p className="astra-kicker">Astra Artillery · Prática livre</p>
+          <h1>Sandbox</h1>
+          <p>Monte um duelo e experimente combinações de heróis.</p>
+        </div>
       </header>
 
       <main className={styles.main}>
         <div className={styles.configGrid}>
           <section className={styles.section}>
-            <h2 className={styles.sectionTitle}>Seu Personagem</h2>
-            <div className={styles.charSelect}>
+            <h2 className={styles.sectionTitle}>Seu personagem</h2>
+            <div className={styles.charSelect} role="group" aria-label="Escolher seu personagem">
               {characters.map((c) => (
                 <button
                   key={c.id}
-                  className={`${styles.charBtn} ${playerId === c.id ? styles.charBtnActive : ''}`}
+                  type="button" className={styles.charBtn} aria-pressed={playerId === c.id}
                   onClick={() => setPlayerId(c.id)}
                 >
-                  {c.name}
+                  <span className={styles.portrait} aria-hidden="true" style={{ backgroundImage: `url(/characters/battle/${c.id}.webp?v=2)` }} />
+                  <span>{c.name}</span>
                 </button>
               ))}
             </div>
           </section>
 
           <section className={styles.section}>
-            <h2 className={styles.sectionTitle}>Inimigo</h2>
-            <div className={styles.charSelect}>
+            <h2 className={styles.sectionTitle}>Adversário</h2>
+            <div className={styles.charSelect} role="group" aria-label="Escolher adversário">
               {characters.map((c) => (
                 <button
                   key={c.id}
-                  className={`${styles.charBtn} ${enemyId === c.id ? styles.charBtnActive : ''}`}
+                  type="button" className={styles.charBtn} aria-pressed={enemyId === c.id}
                   onClick={() => setEnemyId(c.id)}
                 >
-                  {c.name}
+                  <span className={styles.portrait} aria-hidden="true" style={{ backgroundImage: `url(/characters/battle/${c.id}.webp?v=2)` }} />
+                  <span>{c.name}</span>
                 </button>
               ))}
             </div>
@@ -90,26 +90,26 @@ export default function SandboxPage() {
 
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>Vento</h2>
-            <div className={styles.optionRow}>
+            <div className={styles.optionRow} role="group" aria-label="Intensidade do vento">
               {WIND_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
-                  className={`${styles.optBtn} ${Math.abs(windSpeed - opt.value) < 0.05 ? styles.optBtnActive : ''}`}
+                  type="button" className={styles.optBtn} aria-pressed={Math.abs(windSpeed - opt.value) < 0.05}
                   onClick={() => setWindSpeed(opt.value)}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
-            <div className={styles.optionRow}>
+            <div className={styles.optionRow} role="group" aria-label="Direção do vento">
               <button
-                className={`${styles.dirBtn} ${windDirection === -1 ? styles.dirBtnActive : ''}`}
+                type="button" className={styles.optBtn} aria-pressed={windDirection === -1}
                 onClick={() => setWindDirection(-1)}
               >
                 ← Esquerda
               </button>
               <button
-                className={`${styles.dirBtn} ${windDirection === 1 ? styles.dirBtnActive : ''}`}
+                type="button" className={styles.optBtn} aria-pressed={windDirection === 1}
                 onClick={() => setWindDirection(1)}
               >
                 Direita →
@@ -119,11 +119,11 @@ export default function SandboxPage() {
 
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>Dificuldade</h2>
-            <div className={styles.optionRow}>
+            <div className={styles.optionRow} role="group" aria-label="Dificuldade da partida">
               {DIFFICULTY_OPTIONS.map((d) => (
                 <button
                   key={d}
-                  className={`${styles.optBtn} ${difficulty === d ? styles.optBtnActive : ''}`}
+                  type="button" className={styles.optBtn} aria-pressed={difficulty === d}
                   onClick={() => setDifficulty(d)}
                 >
                   {d === 'easy' ? 'Fácil' : d === 'normal' ? 'Normal' : 'Difícil'}
@@ -134,11 +134,11 @@ export default function SandboxPage() {
 
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>Projétil</h2>
-            <div className={styles.optionRow}>
+            <div className={styles.optionRow} role="group" aria-label="Tipo de projétil">
               {PROJECTILE_OPTIONS.map((p) => (
                 <button
                   key={p}
-                  className={`${styles.optBtn} ${projectile === p ? styles.optBtnActive : ''}`}
+                  type="button" className={styles.optBtn} aria-pressed={projectile === p}
                   onClick={() => setProjectile(p)}
                 >
                   {p === 'normal' ? 'Normal' : p === 'piercing' ? 'Perfurante' : p === 'bouncing' ? 'Saltitante' : 'Explosivo'}
@@ -155,19 +155,15 @@ export default function SandboxPage() {
                 checked={showTrajectory}
                 onChange={(e) => setShowTrajectory(e.target.checked)}
               />
-              <span>Mostrar preview de trajetória</span>
+              <span>Mostrar prévia da trajetória</span>
             </label>
           </section>
         </div>
 
-        <motion.button
-          className={styles.startBtn}
-          onClick={handleStart}
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-        >
-          INICIAR SANDBOX
-        </motion.button>
+        <p className={styles.notice}>Neste modo, a arena já recebe os personagens e a dificuldade. Vento, projétil e prévia da trajetória ainda não alteram o duelo.</p>
+        <footer className={styles.actions}>
+          <button type="button" className="astra-button" onClick={handleStart}>Iniciar Sandbox</button>
+        </footer>
       </main>
     </div>
   );

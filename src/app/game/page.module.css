@@ -66,6 +66,9 @@
   gap: clamp(5px, 1.15dvh, 10px);
   pointer-events: none;
 }
+.photoOverlays { display: contents; }
+.photoOverlays[hidden] { display: none; }
+
 .hudOverlay {
   min-width: 0;
   min-height: 44px;

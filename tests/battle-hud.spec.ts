@@ -120,3 +120,32 @@ test('a atmosfera muda por fase e respeita a preferência por menos movimento', 
     await ctx.close();
   }
 });
+
+test('modo foto não cobre controles e deixa o jogador restaurar o HUD', async ({ browser, baseURL }) => {
+  test.setTimeout(90_000);
+  const ctx = await browser.newContext({
+    baseURL, viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true,
+    locale: 'pt-BR', serviceWorkers: 'block', reducedMotion: 'reduce',
+  });
+  try {
+    const page = await ctx.newPage();
+    await seedBattle(page);
+    await page.goto('/game');
+    const photo = page.getByRole('button', { name: 'Ativar modo foto' });
+    const health = page.getByRole('region', { name: 'Vida na batalha' });
+    const controls = page.getByRole('group', { name: 'Controles do jogo' });
+    await expect(health).toBeVisible({ timeout: 45_000 });
+    for (const control of await controls.getByRole('button').all()) {
+      await control.tap({ trial: true, timeout: 5000 });
+    }
+    await photo.tap();
+    await expect(page.getByRole('button', { name: 'Desativar modo foto' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(health).toBeHidden();
+    await expect(controls).toBeHidden();
+    await page.getByRole('button', { name: 'Desativar modo foto' }).tap();
+    await expect(health).toBeVisible();
+    await expect(controls).toBeVisible();
+  } finally {
+    await ctx.close();
+  }
+});

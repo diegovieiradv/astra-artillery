@@ -13,27 +13,27 @@ const STORY_SLIDES = [
   {
     title: 'O MUNDO DE ASTRA',
     text: 'Era uma vez um mundo chamado Astra, onde ilhas flutuavam serenamente no céu, sustentadas pela energia de cristais antigos conhecidos como Núcleos Astrais.',
-    image: '🌌',
+    image: '/maps/world_sky.svg',
   },
   {
     title: 'A GRANDE RUPTURA',
     text: 'Até que um dia, um evento cataclísmico abalou as fundações do mundo. Os Núcleos Astrais se estilhaçaram e seus fragmentos caíram por todas as regiões de Astra.',
-    image: '💥',
+    image: '/maps/boss_4_bg.svg',
   },
   {
     title: 'A DISPUTA PELO PODER',
     text: 'Criaturas de todas as espécies e facções rivais começaram a caçar os fragmentos. Quem possuísse mais Núcleos controlaria as ilhas e o destino de Astra.',
-    image: '⚔️',
+    image: '/maps/boss_1_bg.svg',
   },
   {
     title: 'UMA EQUIPE DE AVENTUREIROS',
     text: 'Um grupo de jovens corajosos decidiu se unir. Cada um com habilidades únicas, partiram em uma jornada para recuperar os Núcleos antes que caíssem em mãos erradas.',
-    image: '👥',
+    image: '/images/branding/astra-artillery-cover.png',
   },
   {
     title: 'SUA JORNADA COMEÇA',
     text: 'Escolha seu aventureiro, domine a arte da artilharia e lute turno a turno para restaurar o equilíbrio de Astra. O destino das ilhas flutuantes está em suas mãos!',
-    image: '🎯',
+    image: '/images/maps/mapa.png',
   },
 ];
 
@@ -115,13 +115,7 @@ export default function StoryPage() {
               transition={{ duration: 0.4, ease: 'easeOut' }}
               custom={direction}
             >
-              <motion.div
-                className={styles.image}
-                variants={imageVariants}
-                aria-hidden="true"
-              >
-                {slide.image}
-              </motion.div>
+              <motion.img src={slide.image} alt="" draggable={false} className={styles.illustration} variants={imageVariants} />
               <motion.h1 className={styles.title} variants={slideVariants}>
                 {slide.title}
               </motion.h1>
