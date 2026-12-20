@@ -122,6 +122,7 @@ test.describe('Golden Path - Mapa → Fase → Recompensa', () => {
     await expect(page.getByRole('heading', { name: 'Mapa de Astra' })).toBeVisible();
     await expect(page.getByText('Kai', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Nível 1:/ }).click();
+    await page.getByRole('button', { name: 'Pular diálogo' }).click();
     await expect(page).toHaveURL(/\/game/);
     await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30000 });
   });

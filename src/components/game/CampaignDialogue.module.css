@@ -1,0 +1,67 @@
+.dialog {
+  box-sizing: border-box;
+  width: min(42rem, calc(100% - 1.75rem));
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  overscroll-behavior: contain;
+  overflow: auto;
+  padding: clamp(.7rem, 2.4vw, 1.55rem);
+  color: #432432;
+  border: 3px solid #754450;
+  border-radius: 1.2rem;
+  background: linear-gradient(155deg, #fff7dc, #ffe2ae);
+  box-shadow: 0 .3rem 0 #442b39, 0 .9rem 2.8rem #2b173b75, inset 0 0 0 3px #ffedc17a;
+}
+.dialog::backdrop { background: #2c2044b8; }
+.kicker {
+  margin: 0 0 .2rem;
+  color: #754450;
+  font-size: clamp(.67rem, 2.5vw, .8rem);
+  font-weight: 850;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.header h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 4.8vw, 2rem);
+  line-height: 1.12;
+  font-weight: 900;
+}
+.speech {
+  margin: .75rem 0;
+  border: 2px solid #bf8d6c;
+  border-radius: .8rem;
+  background: #fff9ed;
+  padding: .65rem .8rem;
+}
+.speech { display: flex; align-items: flex-start; gap: .68rem; }
+.portrait { flex: 0 0 clamp(2.25rem, 8vw, 3.15rem); width: clamp(2.25rem, 8vw, 3.15rem); height: auto;
+  aspect-ratio: 1; object-fit: contain; border: 1px solid #bf9279; border-radius: .46rem; background: #50334f; }
+.speech strong { color: #6f3c58; }
+.speech p { margin: .2rem 0 0; line-height: 1.4; }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+.actions small { margin-inline-end: auto; font-weight: 800; }
+.actions button {
+  min-height: 44px;
+  padding: .34rem .68rem;
+  border: 2px solid #754450;
+  border-radius: .65rem;
+  font: inherit;
+  font-size: .89rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.skip { background: #fff4df; color: #5c3548; }
+.next { background: #843d58; color: #fff8e9; }
+.actions button:focus-visible { outline: 3px solid #462748; outline-offset: 2px; }
+.actions button:hover { text-decoration: underline; }
+@media (max-height: 410px) and (orientation: landscape) {
+  .dialog { padding-block: .6rem; }
+  .speech { margin-block: .45rem; padding-block: .38rem; }
+}

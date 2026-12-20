@@ -46,6 +46,7 @@ test('Abertura → trocar herói → mapa ilustrado → batalha Canvas', async (
   await expectReady(page.getByRole('button', { name: /^Nível 2:/ })).toBeDisabled();
 
   await page.getByRole('button', { name: /^Nível 1:/ }).click();
+  await page.getByRole('button', { name: 'Pular diálogo' }).click();
   await expectReady(page).toHaveURL(/\/game$/);
   await expectReady(page.getByRole('application', { name: 'Area de jogo' })).toHaveAttribute('data-battle-ready', 'true');
   const canvas = page.locator('#game-container canvas');
@@ -95,13 +96,14 @@ test('Jogar fica entre o slogan e a faixa de heróis em todos os formatos', asyn
 test('Arte danificada não impede o início da batalha', async ({ page }) => {
   test.setTimeout(120000);
   await configureCanvasBrowser(page);
-  await page.route(/\/maps\/arena_1_bg\.svg\?art=3$/, route =>
+  await page.route(/\/maps\/arena_1_bg\.svg\?art=4$/, route =>
     route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg><bad xml></svg>' }));
   await page.goto('/');
   await page.getByRole('link', { name: 'Jogar' }).click();
   await page.getByRole('option', { name: 'Personagem Luna' }).click();
   await page.getByRole('button', { name: 'Confirmar herói' }).click();
   await page.getByRole('button', { name: /^Nível 1:/ }).click();
+  await page.getByRole('button', { name: 'Pular diálogo' }).click();
   const battle = page.getByRole('application', { name: 'Area de jogo' });
   await expectReady(battle).toHaveAttribute('data-art-state', 'fallback');
   await expectReady(battle).toHaveAttribute('data-battle-ready', 'true');

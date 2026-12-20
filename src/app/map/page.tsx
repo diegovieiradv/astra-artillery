@@ -7,6 +7,8 @@ import { useGameStore, useBattleStore } from '@/stores/gameStore';
 import { getAllCharacters } from '@/game/characters/registry';
 import type { LevelConfig } from '@/game/data/levels';
 import { IllustratedLoading } from '@/components/loading/IllustratedLoading';
+import { CampaignDialogue } from '@/components/game/CampaignDialogue';
+import { getCampaignIntro, isCampaignSceneSeen, markCampaignSceneSeen } from '@/game/presentation/campaignStory';
 import WorldMapClient from './WorldMapClient';
 import { audioManager } from '@/utils/audio';
 import styles from './page.module.css';
@@ -20,6 +22,7 @@ export default function MapPage() {
   const setBattleConfig = useBattleStore((state) => state.setBattleConfig);
   const [hydrated, setHydrated] = useState(false);
   const [launching, setLaunching] = useState(false);
+  const [storyLevel, setStoryLevel] = useState<LevelConfig | null>(null);
   const player = characters.find(({ id }) => id === selectedCharacterId);
 
   useEffect(() => {
@@ -54,6 +57,15 @@ export default function MapPage() {
     else window.location.assign('/game');
   }
 
+  function selectLevel(level: LevelConfig) {
+    if (launching || storyLevel) return;
+    const intro = getCampaignIntro(level.arenaId);
+    if (intro && !isCampaignSceneSeen(intro.id)) setStoryLevel(level);
+    else launch(level);
+  }
+
+  const intro = storyLevel && getCampaignIntro(storyLevel.arenaId);
+
   return (
     <main className={styles.page}>
       {hydrated && player ? (
@@ -66,9 +78,17 @@ export default function MapPage() {
             </div>
             <p className={styles.hero}>Herói: <strong>{player.name}</strong></p>
           </header>
-          <WorldMapClient unlockedLevels={unlockedLevels} completedLevels={completedLevels} onStartBattle={launch} reduceMotion={reduceMotion} />
+          <WorldMapClient unlockedLevels={unlockedLevels} completedLevels={completedLevels} onStartBattle={selectLevel} reduceMotion={reduceMotion} />
         </div>
       ) : <IllustratedLoading title="Abrindo o mapa" progress={0} />}
+      {storyLevel && intro && player && (
+        <CampaignDialogue key={intro.id} scene={intro} heroName={player.name} heroId={player.id} doneLabel="Entrar na batalha"
+          onDone={() => {
+            markCampaignSceneSeen(intro.id);
+            setStoryLevel(null);
+            launch(storyLevel);
+          }} />
+      )}
       {launching && <IllustratedLoading title="Preparando a arena" progress={0} reduceMotion={reduceMotion} />}
     </main>
   );

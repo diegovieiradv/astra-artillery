@@ -8,9 +8,10 @@ import {
   getProjectilePhysicsConfig
 } from '../physics/Ballistics';
 import { advanceProjectileCursor } from '../physics/ProjectilePlayback';
-import { damagePlatform, PLATFORM_DURABILITY } from '../physics/ArenaTerrain';
+import type { PlatformBounds } from '../physics/ArenaTerrain';
+import { createTerrainGrid, carveTerrain, isTerrainCellSolid, terrainCellCenter, terrainContainsPoint, terrainRuns, type TerrainGrid } from '../physics/TerrainCutouts';
 import { PHYSICS_CONFIG, COMBAT_CONFIG, TURN_CONFIG } from '../config/game';
-import { BattleEndEvent, ShotParams, TrajectoryPoint, TurnPhase, BattleConfig, DamageEvent, CharacterEntity, ProjectileTypeId, ProjectilePhysicsConfig } from '../../types/battle';
+import { BATTLE_HEALTH_EVENT, BattleEndEvent, BattleHealthSnapshot, ShotParams, TrajectoryPoint, TurnPhase, BattleConfig, DamageEvent, CharacterEntity, ProjectileTypeId, ProjectilePhysicsConfig } from '../../types/battle';
 import { GAME_EVENTS } from '../config/phaser';
 import { getArena, ArenaDef } from '../maps/arenas';
 import { arenaProps, crystalImpulse, CRYSTAL_PUSH_RADIUS, type ArenaProp } from '../maps/arenaProps';
@@ -63,10 +64,14 @@ const PLATFORM_PALETTES: Record<string, readonly [number, number, number]> = {
 
 interface ArenaTile {
   texture: Phaser.GameObjects.Graphics;
-  durability: number;
+  grid: TerrainGrid;
+  solids: PlatformBounds[];
+  colliders: Phaser.GameObjects.Rectangle[];
   palette: readonly [number, number, number];
   prop?: ArenaProp;
 }
+
+const TERRAIN_BLAST = { platform: 55, crate: 38, rubble: 33, crystal: 32 } as const;
 
 const PROP_PALETTES = {
   crate: [0x57354a, 0xb27346, 0xffce7e],
@@ -92,8 +97,8 @@ export class BattleScene extends Phaser.Scene {
   private rivalVisual?: FighterVisual;
   private reduceFighterMotion = false;
   private ground!: Phaser.GameObjects.Rectangle;
-  private platforms: Phaser.GameObjects.Rectangle[] = [];
-  private platformTiles = new Map<Phaser.GameObjects.Rectangle, ArenaTile>();
+  private terrainGroup!: Phaser.Physics.Arcade.StaticGroup;
+  private terrainTiles: ArenaTile[] = [];
   
   private playerEntity!: CharacterEntity;
   private cpuEntity!: CharacterEntity;
@@ -181,6 +186,7 @@ export class BattleScene extends Phaser.Scene {
     this.reduceFighterMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.createWorld();
     this.createCharacters();
+    this.emitHealthSnapshot();
     this.createUI();
     this.createInput();
     this.setupSystems();
@@ -270,115 +276,134 @@ export class BattleScene extends Phaser.Scene {
     
     const region = LEVELS.find(({ arenaId }) => arenaId === this.levelId)?.regionId ?? 'green_valley';
     const palette = PLATFORM_PALETTES[region] ?? PLATFORM_PALETTES.green_valley;
-    this.platformTiles.clear();
-    this.platforms = arena.platforms.map(p => {
-      const platform = this.add.rectangle(p.x, p.y, p.width, p.height, 0x37474f).setOrigin(0.5);
-      this.physics.add.existing(platform, true);
-      platform.setVisible(false);
-      this.platformTiles.set(platform, {
-        texture: this.add.graphics().setDepth(-1),
-        durability: PLATFORM_DURABILITY,
-        palette,
-      });
-      this.drawPlatform(platform);
-      return platform;
-    });
-    for (const prop of arenaProps(arena.id)) {
-      const collider = this.add.rectangle(prop.x, prop.y, prop.width, prop.height).setOrigin(0.5);
-      this.physics.add.existing(collider, true);
-      collider.setVisible(false);
-      this.platforms.push(collider);
-      this.platformTiles.set(collider, {
-        texture: this.add.graphics().setDepth(1),
-        durability: prop.durability,
-        palette: PROP_PALETTES[prop.kind],
+    this.terrainGroup = this.physics.add.staticGroup();
+    this.terrainTiles = [];
+    const addTile = (bounds: PlatformBounds, colors: ArenaTile['palette'], prop?: ArenaProp) => {
+      const tile: ArenaTile = {
+        texture: this.add.graphics().setDepth(prop ? 1 : -1),
+        grid: createTerrainGrid(bounds),
+        solids: [],
+        colliders: [],
+        palette: colors,
         prop,
-      });
-      this.drawPlatform(collider);
-    }
+      };
+      this.terrainTiles.push(tile);
+      this.syncTerrain(tile);
+    };
+    arena.platforms.forEach(p => addTile(p, palette));
+    arenaProps(arena.id).forEach(p => addTile(p, PROP_PALETTES[p.kind], p));
   }
 
-  private drawPlatform(platform: Phaser.GameObjects.Rectangle): void {
-    const tile = this.platformTiles.get(platform);
-    if (!tile) return;
-    const { texture: g, durability, palette: [outline, fill, rim] } = tile;
-    const { x, y, width, height } = platform;
+  private syncTerrain(tile: ArenaTile): void {
+    for (const collider of tile.colliders) {
+      this.terrainGroup.remove(collider, true, true);
+    }
+    tile.solids = terrainRuns(tile.grid);
+    tile.colliders = tile.solids.map(({ x, y, width, height }) => {
+      const collider = this.add.rectangle(x, y, width, height).setVisible(false);
+      this.terrainGroup.add(collider);
+      return collider;
+    });
+    this.drawTerrain(tile);
+  }
+
+  private drawTerrain(tile: ArenaTile): void {
+    const { texture: g, grid, palette: [outline, fill, rim] } = tile;
+    const { x, y, width, height, cellWidth, cellHeight, rows, cols } = grid;
     const left = x - width / 2;
     const top = y - height / 2;
     g.clear();
-    if (!durability) return;
-    if (tile.prop) {
-      drawArenaProp(g, tile.prop.kind, platform, durability, tile.prop.durability);
+    if (!grid.remaining) return;
+
+    if (grid.remaining === rows * cols) {
+      if (tile.prop) {
+        drawArenaProp(g, tile.prop.kind, grid, tile.prop.durability, tile.prop.durability);
+        return;
+      }
+      g.fillStyle(outline, .28).fillRoundedRect(left + 4, top + 8, width, height, 8);
+      g.fillStyle(fill, 1).fillRoundedRect(left, top, width, height, 8);
+      g.fillStyle(rim, 1).fillRoundedRect(left + 2, top + 2, width - 4, Math.min(10, height / 3), 4);
+      g.lineStyle(3, outline, 1).strokeRoundedRect(left, top, width, height, 8);
+      const planks = Math.max(1, Math.floor(width / 68));
+      g.lineStyle(2, outline, .43);
+      for (let i = 1; i < planks; i++) {
+        const seam = left + width * i / planks;
+        g.lineBetween(seam, top + 11, seam - 4, top + height - 3);
+      }
       return;
     }
-    g.fillStyle(outline, .24).fillRoundedRect(left + 4, top + 8, width, height, 8);
-    g.fillStyle(fill, 1).fillRoundedRect(left, top, width, height, 8);
-    g.fillStyle(rim, 1).fillRoundedRect(left + 2, top + 2, width - 4, Math.min(10, height / 3), 4);
-    g.lineStyle(3, outline, 1).strokeRoundedRect(left, top, width, height, 8);
-    const planks = Math.max(1, Math.floor(width / 68));
-    g.lineStyle(2, outline, .37);
-    for (let i = 1; i < planks; i++) {
-      const seam = left + width * i / planks;
-      g.lineBetween(seam, top + 12, seam - 4, top + height - 3);
+
+    // Paint only the surviving material; the background remains visible through the holes.
+    g.fillStyle(fill);
+    for (const solid of tile.solids) {
+      g.fillRect(solid.x - solid.width / 2, solid.y - solid.height / 2, solid.width, solid.height);
     }
-    if (durability < PLATFORM_DURABILITY) {
-      g.lineStyle(5, outline, .96);
-      g.beginPath();
-      g.moveTo(x - 11, top + 1);
-      g.lineTo(x + 4, top + height * .32);
-      g.lineTo(x - 10, top + height * .55);
-      g.lineTo(x + 10, top + height - 1);
-      g.strokePath();
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        if (!isTerrainCellSolid(grid, col, row)) continue;
+        const a = left + col * cellWidth;
+        const b = top + row * cellHeight;
+        const c = a + cellWidth;
+        const d = b + cellHeight;
+        g.lineStyle(2.5, outline, .95);
+        if (!isTerrainCellSolid(grid, col - 1, row)) g.lineBetween(a, b, a, d);
+        if (!isTerrainCellSolid(grid, col + 1, row)) g.lineBetween(c, b, c, d);
+        if (!isTerrainCellSolid(grid, col, row + 1)) g.lineBetween(a, d, c, d);
+        if (!isTerrainCellSolid(grid, col, row - 1)) {
+          g.fillStyle(row === 0 ? rim : outline, row === 0 ? .95 : .52);
+          g.fillRect(a, b, cellWidth, Math.min(4, cellHeight / 3));
+          g.lineBetween(a, b, c, b);
+        }
+        if ((col * 7 + row * 5) % 4 === 0) {
+          g.fillStyle(rim, .32).fillRect(a + cellWidth * .26, b + cellHeight * .55, cellWidth * .36, 2.2);
+        }
+      }
     }
   }
 
   private damageTerrain(x: number, y: number): boolean {
     let terrainHit = false;
-    for (const platform of this.platforms) {
-      if (!platform.active) continue;
-      const tile = this.platformTiles.get(platform);
-      if (!tile) continue;
-      const next = damagePlatform(tile.durability, platform, x, y);
-      if (tile.durability === next) continue;
+    for (const tile of this.terrainTiles) {
+      const removed = carveTerrain(tile.grid, x, y, TERRAIN_BLAST[tile.prop?.kind ?? 'platform']);
+      if (!removed.length) continue;
       terrainHit = true;
-      tile.durability = next;
-      this.drawPlatform(platform);
-      if (next > 0) continue;
-      this.breakTerrain(platform, tile);
+      this.syncTerrain(tile);
+      this.scatterDebris(removed, tile, x, y);
+      if (tile.prop?.kind === 'crystal' && tile.grid.remaining === 0) {
+        this.releaseCrystalPulse(tile.grid.x, tile.grid.y);
+      }
+    }
+
+    if (terrainHit) {
+      for (const tile of this.terrainTiles) {
+        const seat = tile.prop?.support;
+        if (!seat || !tile.grid.remaining) continue;
+        const support = this.terrainTiles.find(t => !t.prop && t.grid.x === seat.x && t.grid.y === seat.y);
+        if (!support) continue;
+        const deckY = support.grid.y - support.grid.height / 2 + 3;
+        if (![-13, 0, 13].some(dx => terrainContainsPoint(support.solids, tile.grid.x + dx, deckY))) {
+          const removed = carveTerrain(tile.grid, tile.grid.x, tile.grid.y, Math.hypot(tile.grid.width, tile.grid.height));
+          this.syncTerrain(tile);
+          this.scatterDebris(removed, tile, x, y);
+          this.releaseCrystalPulse(tile.grid.x, tile.grid.y);
+        }
+      }
     }
     return terrainHit;
   }
 
-  private breakTerrain(platform: Phaser.GameObjects.Rectangle, tile: ArenaTile): void {
-    if (!platform.active) return;
-    tile.durability = 0;
-    tile.texture.clear();
-    const body = platform.body as Phaser.Physics.Arcade.StaticBody | null;
-    if (body) body.enable = false;
-    platform.setActive(false);
-
-    const [outline, fill, rim] = tile.palette;
-    const shards = this.reduceFighterMotion ? [fill, rim] : [outline, fill, rim, fill, rim, outline];
-    shards.forEach((color, index) => {
-      const axis = index - (shards.length - 1) / 2;
-      const piece = this.add.rectangle(platform.x + axis * 15, platform.y, 9, 7, color).setDepth(8);
+  private scatterDebris(removed: readonly { x: number; y: number }[], tile: ArenaTile, x: number, y: number): void {
+    const max = Math.min(removed.length, this.reduceFighterMotion ? 3 : 9);
+    for (let i = 0; i < max; i++) {
+      const point = removed[Math.floor(i * removed.length / max)];
+      const away = point.x < x ? -1 : 1;
+      const piece = this.add.rectangle(point.x, point.y, 5 + i % 4 * 2, 4 + i % 3 * 2, tile.palette[i % 3])
+        .setStrokeStyle(1, tile.palette[0]).setRotation(i * .65).setDepth(8);
       this.tweens.add({
-        targets: piece, x: piece.x + axis * 21, y: piece.y + 65 + index * 7,
-        rotation: axis * .62, alpha: 0, duration: 350, ease: 'Quad.in',
-        onComplete: () => piece.destroy(),
+        targets: piece, x: point.x + away * (25 + i * 5), y: Math.max(point.y, y) + 27 + i * 7,
+        rotation: away * (1.8 + i * .17), alpha: 0, duration: 320 + i * 16,
+        ease: 'Quad.in', onComplete: () => piece.destroy(),
       });
-    });
-
-    if (tile.prop?.kind === 'crystal') {
-      this.releaseCrystalPulse(platform.x, platform.y);
-    } else if (!tile.prop) {
-      // A statue loses its support when the platform below it is destroyed.
-      for (const [object, supported] of this.platformTiles) {
-        const seat = supported.prop?.support;
-        if (object.active && seat?.x === platform.x && seat.y === platform.y) {
-          this.breakTerrain(object, supported);
-        }
-      }
     }
   }
 
@@ -433,9 +458,7 @@ export class BattleScene extends Phaser.Scene {
     this.physics.add.existing(this.player);
     (this.player.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.ground);
-    this.platforms.forEach(p => {
-      this.physics.add.collider(this.player, p);
-    });
+    this.physics.add.collider(this.player, this.terrainGroup);
     
     if (this.isBossBattle && this.bossEntity && this.bossConfig) {
       this.cpuEntity = {
@@ -464,9 +487,7 @@ export class BattleScene extends Phaser.Scene {
       this.physics.add.existing(this.cpu);
       (this.cpu.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
       this.physics.add.collider(this.cpu, this.ground);
-      this.platforms.forEach(p => {
-        this.physics.add.collider(this.cpu, p);
-      });
+      this.physics.add.collider(this.cpu, this.terrainGroup);
       
       this.showBossIntro();
     } else {
@@ -494,9 +515,7 @@ export class BattleScene extends Phaser.Scene {
       this.physics.add.existing(this.cpu);
       (this.cpu.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
       this.physics.add.collider(this.cpu, this.ground);
-      this.platforms.forEach(p => {
-        this.physics.add.collider(this.cpu, p);
-      });
+      this.physics.add.collider(this.cpu, this.terrainGroup);
     }
   }
 
@@ -862,9 +881,7 @@ export class BattleScene extends Phaser.Scene {
   private shotHitsAt(point: TrajectoryPoint, target: CharacterEntity): boolean {
     if (Phaser.Math.Distance.Between(point.x, point.y, target.x, target.y - 30) < 36 ||
         point.y >= this.ground.y || point.x < -20 || point.x > 1940) return true;
-    return this.platforms.some(platform => platform.active &&
-      Math.abs(point.x - platform.x) <= platform.width / 2 &&
-      Math.abs(point.y - platform.y) <= platform.height / 2);
+    return this.terrainTiles.some(tile => terrainContainsPoint(tile.solids, point.x, point.y));
   }
 
   private showLaunchFlash(x: number, y: number): void {
@@ -917,7 +934,7 @@ export class BattleScene extends Phaser.Scene {
     const isMiss = damage === 0 && !terrainHit;
     const damageType = this.impactEffects.getDamageType(isCritical, isMiss, false);
     
-    this.impactEffects.createImpact(impactX, impactY, impactSize, damageType, damage > 0 ? damage : undefined);
+    this.impactEffects.createImpact(impactX, impactY, impactSize, damageType);
     this.playSfx('sfx_explosion', { volume: 0.6 });
     this.cameraController.shake(impactSize === 'massive' ? 'heavy' : impactSize === 'large' ? 'medium' : 'light');
     
@@ -999,28 +1016,41 @@ export class BattleScene extends Phaser.Scene {
     if (visual && applied > 0) visual.hitUntil = this.time.now + 200;
     if (target.id === 'boss' && this.bossEntity) this.bossEntity.hp = target.hp;
     
-    const damageText = this.add.text(x, y - 40, `-${damage}`, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '28px',
-      color: '#ef4444',
-      fontStyle: 'bold',
-      stroke: '#000000',
-      strokeThickness: 3,
-    }).setOrigin(0.5).setDepth(20);
-    
-    this.tweens.add({
-      targets: damageText,
-      y: y - 100,
-      alpha: 0,
-      duration: 1000,
-      onComplete: () => damageText.destroy(),
-    });
-    
-    this.damageNumbers.push(damageText);
+    if (applied > 0) this.emitHealthSnapshot();
+    if (applied > 0 && this.registry.get('showDamageNumbers') !== false) {
+      const textX = Phaser.Math.Clamp(target.x, 50, 1870);
+      const textY = Math.max(105, target.y - 142);
+      const damageText = this.add.text(textX, textY, `−${applied}`, {
+        fontFamily: "'Trebuchet MS', system-ui, sans-serif",
+        fontSize: applied >= 30 ? '64px' : '55px',
+        color: applied >= 30 ? '#fff0a4' : '#fff2dd',
+        fontStyle: 'bold',
+        stroke: '#64334d',
+        strokeThickness: 8,
+        shadow: { offsetX: 2, offsetY: 5, color: '#3e253f', blur: 0, fill: true },
+      }).setOrigin(0.5).setDepth(43).setName('battleDamageNumber');
+      this.tweens.add({
+        targets: damageText,
+        y: Math.max(82, textY - (this.reduceFighterMotion ? 10 : 50)),
+        alpha: { from: 1, to: 0 },
+        delay: 380,
+        duration: 710,
+        onComplete: () => damageText.destroy(),
+      });
+      this.damageNumbers.push(damageText);
+    }
     this.playSfx('sfx_hit', { volume: 0.5 });
-    this.emitEvent(GAME_EVENTS.DAMAGE_DEALT, { target: target.id, damage });
+    this.emitEvent(GAME_EVENTS.DAMAGE_DEALT, { target: target.id, damage: applied });
     
     return applied;
+  }
+
+  private emitHealthSnapshot(): void {
+    const snapshot: BattleHealthSnapshot = {
+      player: { name: this.playerEntity.name, hp: this.playerEntity.hp, max: this.playerEntity.maxHp },
+      rival: { name: this.cpuEntity.name, hp: this.cpuEntity.hp, max: this.cpuEntity.maxHp },
+    };
+    this.game.events.emit(BATTLE_HEALTH_EVENT, snapshot);
   }
 
   private updateDamageNumbers(delta: number): void {

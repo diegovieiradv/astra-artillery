@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arenaProps, crystalImpulse } from './arenaProps';
 import { getArena } from './arenas';
+import { LEVELS } from '../data/levels';
 import { damagePlatform } from '../physics/ArenaTerrain';
 import { calculateTrajectory, getProjectilePhysicsConfig } from '../physics/Ballistics';
 
@@ -8,11 +9,26 @@ describe('obstáculos da primeira arena', () => {
   const arena = getArena('arena_1');
   const props = arenaProps(arena.id);
 
-  it('adiciona dois caixotes, pedras e estátua apenas à fase 1', () => {
+  it('preserva dois caixotes, pedras e estátua na fase 1 e distribui cobertura pelas 30', () => {
     expect(props.map(p => p.kind)).toEqual(['crate', 'crate', 'rubble', 'crystal']);
     expect(new Set(props.map(p => p.id)).size).toBe(4);
-    expect(arenaProps('arena_2')).toEqual([]);
-    expect(arenaProps('boss_1')).toEqual([]);
+    expect(arenaProps('unknown')).toEqual([]);
+    for (const { arenaId } of LEVELS) {
+      const geometry = getArena(arenaId);
+      const placed = arenaProps(arenaId);
+      expect(placed.length, arenaId).toBeGreaterThanOrEqual(2);
+      expect(new Set(placed.map(p => p.id)).size, arenaId).toBe(placed.length);
+      for (const p of placed) {
+        expect(Math.abs(p.x - geometry.playerStartX), p.id).toBeGreaterThan(p.width / 2 + 90);
+        expect(Math.abs(p.x - geometry.cpuStartX), p.id).toBeGreaterThan(p.width / 2 + 90);
+        const seat = p.support && geometry.platforms.find(q => q.x === p.support?.x && q.y === p.support?.y);
+        expect(p.y + p.height / 2, p.id).toBe(seat ? seat.y - seat.height / 2 : Math.min(geometry.groundY, 940));
+        for (const q of placed.filter(other => other.id !== p.id)) {
+          expect(Math.abs(p.x - q.x) >= (p.width + q.width) / 2 ||
+            Math.abs(p.y - q.y) >= (p.height + q.height) / 2, p.id).toBe(true);
+        }
+      }
+    }
   });
 
   it('assenta a cobertura no chão ou na plataforma, sem bloquear os pontos de entrada', () => {

@@ -138,3 +138,9 @@ export interface ProjectilePhysicsConfig {
   damageMultiplier: number;
   specialBehavior?: string;
 }
+export const BATTLE_HEALTH_EVENT = 'battle-health-change';
+
+export interface BattleHealthSnapshot {
+  player: { name: string; hp: number; max: number };
+  rival: { name: string; hp: number; max: number };
+}

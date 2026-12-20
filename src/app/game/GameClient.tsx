@@ -1,26 +1,141 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useId, useRef, useState, useCallback, type Ref } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePhaserGame } from '@/hooks/usePhaserGame';
 import { useGameStore, useBattleStore } from '@/stores/gameStore';
 import { MobileControls } from '@/components/game/MobileControls';
+import { BattleHealth } from '@/components/game/BattleHealth';
 import { WeatherIndicator } from '@/components/game/WeatherIndicator';
 import { PauseOverlay } from '@/components/game/PauseOverlay';
+import { CampaignDialogue } from '@/components/game/CampaignDialogue';
+import { CAMPAIGN_ENDING, CAMPAIGN_FINAL_LEVEL, isCampaignSceneSeen, markCampaignSceneSeen } from '@/game/presentation/campaignStory';
 import { HeroEntrance } from '@/components/game/HeroEntrance';
 import { IllustratedLoading } from '@/components/loading/IllustratedLoading';
 import { ContextualTipToast } from '@/components/ui/ContextualTipToast';
 import { PhotoMode } from '@/components/ui/PhotoMode';
 import { CHARACTERS } from '@/game/characters/registry';
 import { LEVELS } from '@/game/data/levels';
-import type { BattleEndEvent } from '@/types/battle';
+import { BATTLE_HEALTH_EVENT, type BattleEndEvent, type BattleHealthSnapshot } from '@/types/battle';
 import { getArena } from '@/game/maps/arenas';
 import { arenaArtworkUrl } from '@/game/presentation/arenaArtwork';
 import { getRandomWeather } from '@/game/data/weather';
-import { audioManager, initAudioFromSettings, vibrationManager } from '@/utils/audio';
+import { audioManager, vibrationManager } from '@/utils/audio';
+import { useArenaMusic } from '@/hooks/useArenaMusic';
 import { toggleFullscreen, isFullscreen } from '@/utils/fullscreen';
 import { incrementMissStreak, resetMissStreak, getMissStreak } from '@/game/data/tips';
 import styles from './page.module.css';
+
+type ResultsPosterProps = {
+  winner: BattleEndEvent['winner'];
+  turns: number;
+  damageDealt: number;
+  damageTaken: number;
+  opponent: string;
+  stageNumber?: number;
+  stageName: string;
+  finalStage: boolean;
+  backdrop?: string;
+  reduceMotion: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
+  onMap: () => void;
+  onCharacters: () => void;
+};
+
+export function BattleResultsPoster({
+  winner, turns, damageDealt, damageTaken, opponent, stageNumber, stageName, finalStage,
+  backdrop, reduceMotion, headingRef, onMap, onCharacters,
+}: ResultsPosterProps) {
+  const heading = useId();
+  const publishedWin = winner === 'player';
+  const draw = winner === 'draw';
+  const outcome = publishedWin ? 'victory' : draw ? 'draw' : 'defeat';
+  const resultTitle = publishedWin ? 'Vitória!' : draw ? 'Empate' : 'Derrota';
+  const rating = turns <= 5 ? 3 : turns <= 10 ? 2 : 1;
+  const stage = stageNumber ? `Fase ${String(stageNumber).padStart(2, '0')} · ${stageName}` : stageName;
+  const stats = [
+    ['Turnos', turns, '▤'], ['Dano causado', damageDealt, '✦'], ['Dano recebido', damageTaken, '◆'],
+  ] as const;
+
+  return (
+    <main className={styles.resultsOverlay} data-outcome={outcome} data-reduced-motion={reduceMotion} aria-labelledby={heading}>
+      {backdrop && <img className={styles.resultsBackdrop} src={backdrop} alt="" draggable={false} />}
+      <article className={styles.resultsCard} aria-label="Resultado da batalha">
+        <header className={styles.posterRibbon}>
+          <span aria-hidden="true">✦</span> Diário de expedição <span aria-hidden="true">✦</span>
+        </header>
+        <div className={styles.posterBody}>
+          <div className={styles.posterSide}>
+            <svg className={styles.resultSeal} viewBox="0 0 250 220" aria-hidden="true" focusable="false">
+              <path fill="#ad794f" opacity=".22" d="M82 174h87l30 30-33-4-9 15-29-22-37 22-7-17-32 3z" />
+              <path fill="var(--seal-ribbon)" stroke="#503047" strokeWidth="4" strokeLinejoin="round"
+                d="m86 165-35 38 30-6 10 15 34-27m40-20 35 38-31-6-10 15-34-27" />
+              <path fill="var(--seal-shadow)" d="M57 105c0-42 27-74 69-74 42 0 72 34 72 74s-28 77-72 77c-42 0-69-35-69-77Z" />
+              <path fill="var(--seal-paper)" stroke="#503047" strokeWidth="5"
+                d="M55 100c0-42 28-75 69-75s72 35 72 75-28 75-72 75-69-33-69-75Z" />
+              <path d="M64 101c0-36 24-66 60-66 34 0 63 29 63 65s-26 66-63 66c-35 0-60-30-60-65Z"
+                fill="none" stroke="var(--seal-deep)" strokeWidth="2.8" strokeDasharray="4 5" strokeLinecap="round" />
+              <path d="M58 150q-22-8-30-29m30 28q-20 6-33-2m13-9q-15-6-16-17m12-19q-5 15 2 24m10 22q-15 5-24-8m170 11q22-8 30-29m-30 28q20 6 33-2m-13-9q15-6 16-17m-12-19q5 15-2 24m-10 22q15 5 24-8"
+                fill="none" stroke="var(--seal-deep)" strokeWidth="3" strokeLinecap="round" />
+              <path fill="var(--seal-ribbon)" stroke="var(--seal-deep)" strokeWidth="2.7" strokeLinejoin="round"
+                d="m25 65 6 10 11 5-11 5-6 11-6-11-11-5 11-5Zm198-9 5 8 9 4-9 5-5 8-5-8-9-5 9-4Z" />
+              {publishedWin ? (
+                <g stroke="#503047" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                  <path fill="#edaa50" d="M109 84H92v10c0 15 8 23 25 23l-2-10c-10-1-14-6-14-14h8Zm31 0h17v10c0 15-8 23-25 23l2-10c10-1 14-6 14-14h-8Z" />
+                  <path fill="#ffcb67" d="M103 75h43v18c0 17-8 30-21 32-14-2-22-15-22-32Zm17 48h10v12h13v11h-36v-11h13Z" />
+                  <path fill="#fff0b9" d="m125 82 4 7 8 1-6 5 1 8-7-4-7 4 1-8-6-5 8-1Z" strokeWidth="2" />
+                </g>
+              ) : draw ? (
+                <g stroke="#503047" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                  <path fill="none" d="M124 68v68m-16 6h32M91 83h66m-63 1-14 27h29l-15-27Zm60 0-14 27h29l-15-27Z" />
+                  <path fill="#a8d3bf" d="M80 111h29q-3 13-15 13t-14-13Zm60 0h29q-3 13-15 13t-14-13Z" />
+                  <circle cx="124" cy="70" r="6" fill="#fff0cf" />
+                </g>
+              ) : (
+                <g stroke="#503047" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                  <path fill="#b9a3c6" d="M124 65q15 11 32 13v27c0 21-11 34-32 43-20-9-33-24-33-43V78q23-5 33-13Z" />
+                  <path fill="#dbc3db" d="M123 75q14 9 23 9v22c0 17-8 28-22 35-14-7-24-20-24-35V84q15-3 23-9Z" strokeWidth="2.5" />
+                  <path d="m128 78-9 20 11 4-12 15 6 20" fill="none" />
+                </g>
+              )}
+              <path d="M71 50l-10-9m124 6 8-11M38 101l-10 2m182-8 10-2" fill="none"
+                stroke="var(--seal-deep)" strokeWidth="3.5" strokeLinecap="round" />
+            </svg>
+            {publishedWin ? (
+              <div className={styles.resultsStars} role="img" aria-label={`${rating} de 3 estrelas`}>
+                <span aria-hidden="true">{'★'.repeat(rating)}{'☆'.repeat(3 - rating)}</span>
+              </div>
+            ) : <span className={styles.resultMotto}>{draw ? 'Forças em equilíbrio' : 'Uma nova chance espera'}</span>}
+          </div>
+          <div className={styles.posterStory}>
+            <p className={styles.resultStage}>{stage}</p>
+            <h1 ref={headingRef} id={heading} tabIndex={-1} className={styles.resultTitle}>{resultTitle}</h1>
+            <p className={styles.resultSubtitle}>
+              {publishedWin ? `Você derrotou ${opponent} em ${turns} ${turns === 1 ? 'turno' : 'turnos'}!`
+                : draw ? 'A partida terminou empatada.' : `${opponent} foi mais forte desta vez.`}
+            </p>
+            <dl className={styles.stats}>
+              {stats.map(([label, value, icon]) => (
+                <div className={styles.stat} key={label}>
+                  <dt className={styles.statLabel}><span aria-hidden="true">{icon}</span>{label}</dt>
+                  <dd className={styles.statValue}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+        <footer className={styles.actions}>
+          <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={onMap}>
+            {publishedWin && !finalStage ? 'Próxima fase' : 'Voltar ao mapa'} <span aria-hidden="true">→</span>
+          </button>
+          <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onCharacters}>
+            Mudar personagem
+          </button>
+        </footer>
+      </article>
+    </main>
+  );
+}
 
 export default function GameClient() {
   const router = useRouter();
@@ -30,12 +145,15 @@ export default function GameClient() {
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<HTMLDivElement>(null);
   const leaving = useRef(false);
+  const [showEnding, setShowEnding] = useState(false);
   const [result, setResult] = useState<BattleEndEvent | null>(null);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
   const winner = result?.winner;
   const turnsPlayed = result?.turnsPlayed ?? 0;
   const playerDamageDealt = result?.playerDamageDealt ?? 0;
   const cpuDamageDealt = result?.cpuDamageDealt ?? 0;
   const [battleReady, setBattleReady] = useState(false);
+  const [battleHealth, setBattleHealth] = useState<BattleHealthSnapshot | null>(null);
   const arena = getArena(levelId ?? 'arena_1');
   const artUrl = arenaArtworkUrl(arena.id);
   const [art, setArt] = useState<{ url: string; state: 'ready' | 'fallback' }>();
@@ -47,18 +165,15 @@ export default function GameClient() {
   const [isPaused, setIsPaused] = useState(false);
   const [isFS, setIsFS] = useState(false);
   
+  useArenaMusic(levelId ?? null, settings);
+
   useEffect(() => {
-    initAudioFromSettings(settings);
-    audioManager.preloadAll().catch(console.warn);
-    audioManager.play('bgm_battle', 'music', { loop: true, volume: 0.5 });
-    
-    const weather = getRandomWeather();
-    setCurrentWeather(weather);
-    
-    return () => {
-      audioManager.stopMusic();
-    };
-  }, [settings.musicVolume, settings.musicEnabled, settings.sfxVolume, settings.sfxEnabled]);
+    void audioManager.preloadAll().catch(console.warn);
+  }, []);
+
+  useEffect(() => {
+    if (levelId) setCurrentWeather(getRandomWeather());
+  }, [levelId]);
    
   const { isReady, status, progress, error, startBattle, destroyGame, setMobileInput, pauseGame, resumeGame, game } = usePhaserGame({
     containerRef: engineRef,
@@ -77,6 +192,9 @@ export default function GameClient() {
         if (levelIndex >= 0 && levelIndex < LEVELS.length - 1) {
           const nextLevel = LEVELS[levelIndex + 1];
           unlockLevel(nextLevel.arenaId);
+        }
+        if (levelId === CAMPAIGN_FINAL_LEVEL && !isCampaignSceneSeen(CAMPAIGN_ENDING.id)) {
+          setShowEnding(true);
         }
         completeLevel(levelId, {
           stars: result.turnsPlayed <= 5 ? 3 : result.turnsPlayed <= 10 ? 2 : 1,
@@ -105,6 +223,7 @@ export default function GameClient() {
       setBattleReady(true);
     };
     game.events.once('battle-ready', onBattleReady);
+    game.events.on(BATTLE_HEALTH_EVENT, setBattleHealth);
 
     const onPauseToggle = (data: { paused: boolean }) => {
       setIsPaused(data.paused);
@@ -120,6 +239,7 @@ export default function GameClient() {
 
     return () => {
       game.events.off('battle-ready', onBattleReady);
+      game.events.off(BATTLE_HEALTH_EVENT, setBattleHealth);
       game.events.off('pause-toggle', onPauseToggle);
     };
   }, [isReady, game, startBattle]);
@@ -195,10 +315,19 @@ export default function GameClient() {
   useEffect(() => {
     if (!game?.sound) return;
     game.sound.mute = !settings.sfxEnabled;
-    game.sound.volume = settings.sfxVolume;
-  }, [game, settings.sfxEnabled, settings.sfxVolume]);
+    game.sound.volume = settings.sfxVolume * (settings.masterVolume ?? 1);
+  }, [game, settings.sfxEnabled, settings.sfxVolume, settings.masterVolume]);
 
-  const boss = LEVELS.find((level) => level.arenaId === levelId)?.bossConfig;
+  useEffect(() => {
+    game?.registry.set('showDamageNumbers', settings.showDamageNumbers);
+  }, [game, settings.showDamageNumbers]);
+
+  const playedLevel = LEVELS.find((level) => level.arenaId === levelId);
+  const boss = playedLevel?.bossConfig;
+
+  useEffect(() => {
+    if (result && !showEnding) resultsHeading.current?.focus();
+  }, [result, showEnding]);
 
   if (engineError) {
     return (
@@ -222,65 +351,30 @@ export default function GameClient() {
   }
 
   if (result && winner) {
-    const opponent = boss?.name ?? cpuCharacter?.name ?? 'O adversário';
-  return (
+    return (
       <div className={styles.page}>
-        <div className={styles.resultsOverlay}>
-          <div className={styles.resultsCard}>
-            <div className={`${styles.resultIcon} ${winner === 'player' ? styles.victory : styles.defeat}`}>
-              {winner === 'player' ? (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" strokeLinecap="round" strokeLinejoin="round"/>
-                  <polyline points="22 4 12 14.01 9 11.01" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10" strokeLinecap="round" strokeLinejoin="round"/>
-                  <line x1="15" y1="9" x2="9" y2="15" strokeLinecap="round" strokeLinejoin="round"/>
-                  <line x1="9" y1="9" x2="15" y2="15" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              )}
-            </div>
-            <h2 className={styles.resultTitle}>
-              {winner === 'player' ? 'VITÓRIA!' : winner === 'draw' ? 'EMPATE' : 'DERROTA'}
-            </h2>
-            <p className={styles.resultSubtitle}>
-              {winner === 'player' 
-                ? `Você derrotou ${opponent} em ${turnsPlayed} turnos!`
-                : winner === 'draw' ? 'A partida terminou empatada.' : `${opponent} foi mais forte desta vez.`}
-            </p>
-            
-            <div className={styles.stats}>
-              <div className={styles.stat}>
-                <span className={styles.statLabel}>Turnos</span>
-                <span className={styles.statValue}>{turnsPlayed}</span>
-              </div>
-              <div className={styles.stat}>
-                <span className={styles.statLabel}>Seu Dano</span>
-                <span className={styles.statValue}>{playerDamageDealt}</span>
-              </div>
-              <div className={styles.stat}>
-                <span className={styles.statLabel}>Dano Inimigo</span>
-                <span className={styles.statValue}>{cpuDamageDealt}</span>
-              </div>
-            </div>
-            
-            <div className={styles.actions}>
-              <button 
-                className={`${styles.btn} ${styles.btnPrimary}`}
-                onClick={() => leaveBattle('/map')}
-              >
-                {winner === 'player' ? 'PRÓXIMA FASE' : 'VOLTAR AO MAPA'}
-              </button>
-              <button 
-                className={`${styles.btn} ${styles.btnSecondary}`}
-                onClick={() => leaveBattle('/characters')}
-              >
-                MUDAR PERSONAGEM
-              </button>
-            </div>
-          </div>
-        </div>
+        <BattleResultsPoster
+          winner={winner}
+          turns={turnsPlayed}
+          damageDealt={playerDamageDealt}
+          damageTaken={cpuDamageDealt}
+          opponent={boss?.name ?? cpuCharacter?.name ?? 'O adversário'}
+          stageNumber={playedLevel?.id}
+          stageName={playedLevel?.name ?? arena.name}
+          finalStage={levelId === CAMPAIGN_FINAL_LEVEL}
+          backdrop={artState === 'ready' ? artUrl : undefined}
+          reduceMotion={settings.reduceMotion}
+          headingRef={resultsHeading}
+          onMap={() => leaveBattle('/map')}
+          onCharacters={() => leaveBattle('/characters')}
+        />
+        {showEnding && (
+          <CampaignDialogue scene={CAMPAIGN_ENDING} heroName={playerCharacter?.name ?? 'Aventureiro'} heroId={playerCharacter?.id}
+            doneLabel="Ver resultado" onDone={() => {
+              markCampaignSceneSeen(CAMPAIGN_ENDING.id);
+              setShowEnding(false);
+            }} />
+        )}
       </div>
     );
   }
@@ -307,6 +401,7 @@ export default function GameClient() {
           <div id="game-container" className={styles.canvas} ref={engineRef} />
         </div>
         
+        {arenaVisible && battleHealth && <BattleHealth health={battleHealth} />}
         {arenaVisible && playerCharacter && <HeroEntrance key={playerCharacter.id} hero={playerCharacter}
           enemy={cpuCharacter ?? undefined} boss={boss} reduceMotion={settings.reduceMotion} />}
 

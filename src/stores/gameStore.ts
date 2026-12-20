@@ -105,6 +105,7 @@ export interface GameState {
   unlockedLevels: string[];
   completedLevels: Record<string, { stars: number; bestTurns: number; bestDamage: number }>;
   settings: {
+    masterVolume?: number;
     musicVolume: number;
     sfxVolume: number;
     musicEnabled: boolean;
@@ -297,6 +298,7 @@ export interface GameState {
 }
 
 const DEFAULT_SETTINGS = {
+  masterVolume: 1,
   musicVolume: 0.5,
   sfxVolume: 0.7,
   musicEnabled: true,

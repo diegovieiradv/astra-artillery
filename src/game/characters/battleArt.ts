@@ -14,4 +14,4 @@ export const BATTLE_BOSS_IDS = [
 export const BATTLE_ART_IDS = [...BATTLE_HERO_IDS, ...BATTLE_BOSS_IDS] as const;
 
 export const battleArtTexture = (id: string) => `battle_art_${id}`;
-export const battleArtPath = (id: string) => `characters/battle/${id}.webp?v=1`;
+export const battleArtPath = (id: string) => `characters/battle/${id}.webp?v=2`;

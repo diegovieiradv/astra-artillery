@@ -7,9 +7,14 @@ interface AudioConfig {
 
 class AudioManager {
   private audioContext: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private masterVolume = 1;
   private gainNodes: Map<AudioCategory, GainNode> = new Map();
   private audioBuffers: Map<string, AudioBuffer> = new Map();
   private musicSource: AudioBufferSourceNode | null = null;
+  private musicSequence = 0;
+  private recentMusicBuffers = new Set<string>();
+  private fadingMusic = new Map<AudioBufferSourceNode, GainNode>();
   private dialogueSource: AudioBufferSourceNode | null = null;
   private dialogueSequence = 0;
   private musicGain: GainNode | null = null;
@@ -24,12 +29,16 @@ class AudioManager {
     if (!this.audioContext) {
       this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
       
+      const masterGain = this.audioContext.createGain();
+      masterGain.gain.value = this.masterVolume;
+      masterGain.connect(this.audioContext.destination);
+      this.masterGain = masterGain;
       const categories: AudioCategory[] = ['music', 'sfx', 'ui'];
       categories.forEach(cat => {
         const gainNode = this.audioContext!.createGain();
         const config = this.configs.get(cat)!;
         gainNode.gain.value = config.enabled ? config.volume : 0;
-        gainNode.connect(this.audioContext!.destination);
+        gainNode.connect(masterGain);
         this.gainNodes.set(cat, gainNode);
       });
     }
@@ -63,19 +72,33 @@ class AudioManager {
     
     try {
       const response = await fetch(url);
+      if (!response.ok) throw new Error(`Audio response ${response.status}`);
       const arrayBuffer = await response.arrayBuffer();
       const audioBuffer = arrayBuffer.byteLength
         ? await ctx.decodeAudioData(arrayBuffer)
         : ctx.createBuffer(1, 1, ctx.sampleRate);
       this.audioBuffers.set(key, audioBuffer);
+      if (category === 'music') {
+        this.recentMusicBuffers.delete(key);
+        this.recentMusicBuffers.add(key);
+        while (this.recentMusicBuffers.size > 4) {
+          const oldest = this.recentMusicBuffers.values().next().value;
+          if (!oldest) break;
+          this.recentMusicBuffers.delete(oldest);
+          this.audioBuffers.delete(oldest);
+        }
+      }
     } catch (error) {
       console.warn(`Failed to load audio: ${key}`, error);
-      this.audioBuffers.set(key, ctx.createBuffer(1, 1, ctx.sampleRate));
+      if (category !== 'music') this.audioBuffers.set(key, ctx.createBuffer(1, 1, ctx.sampleRate));
     }
   }
 
   async play(key: string, category: AudioCategory = 'sfx', options: { loop?: boolean; volume?: number; fadeMs?: number; url?: string } = {}): Promise<void> {
     if (!this.configs.get(category)?.enabled) return;
+    const revision = category === 'music' ? ++this.musicSequence : null;
+    const isCurrent = () => (revision === null || revision === this.musicSequence) &&
+      this.configs.get(category)?.enabled;
     
     let buffer = this.audioBuffers.get(key);
     
@@ -84,9 +107,10 @@ class AudioManager {
       buffer = this.audioBuffers.get(key);
     }
     
-    if (!buffer) return;
+    if (!buffer || !isCurrent()) return;
     
     const ctx = await this.getAudioContext();
+    if (!isCurrent()) return;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = options.loop ?? false;
@@ -106,10 +130,9 @@ class AudioManager {
         const now = ctx.currentTime;
         oldGain.gain.setValueAtTime(oldGain.gain.value, now);
         oldGain.gain.linearRampToValueAtTime(0, now + fadeMs / 1000);
+        this.fadingMusic.set(oldSource, oldGain);
         setTimeout(() => {
-          try { oldSource.stop(); } catch { /* already stopped */ }
-          oldSource.disconnect();
-          oldGain.disconnect();
+          if (this.fadingMusic.delete(oldSource)) this.disposeMusic(oldSource, oldGain);
         }, fadeMs + 50);
       }
 
@@ -162,21 +185,26 @@ class AudioManager {
     // This is a simplified implementation
   }
 
+  private disposeMusic(source: AudioBufferSourceNode, gain: GainNode | null): void {
+    try { source.stop(); } catch { /* already stopped */ }
+    source.disconnect();
+    gain?.disconnect();
+  }
+
   stopMusic(): void {
-    if (this.musicSource) {
-      this.musicSource.stop();
-      this.musicSource.disconnect();
-      this.musicSource = null;
-    }
-    if (this.musicGain) {
-      this.musicGain.disconnect();
-      this.musicGain = null;
-    }
+    this.musicSequence += 1;
+    if (this.musicSource) this.disposeMusic(this.musicSource, this.musicGain);
+    this.musicSource = null;
+    this.musicGain = null;
+    for (const [source, gain] of this.fadingMusic) this.disposeMusic(source, gain);
+    this.fadingMusic.clear();
   }
 
   async fadeOutMusic(fadeMs: number = 1000): Promise<void> {
     if (!this.musicSource || !this.musicGain) return;
+    const revision = ++this.musicSequence;
     const ctx = await this.getAudioContext();
+    if (revision !== this.musicSequence || !this.musicSource || !this.musicGain) return;
     const now = ctx.currentTime;
     this.musicGain.gain.setValueAtTime(this.musicGain.gain.value, now);
     this.musicGain.gain.linearRampToValueAtTime(0, now + fadeMs / 1000);
@@ -184,11 +212,17 @@ class AudioManager {
     const oldGain = this.musicGain;
     this.musicSource = null;
     this.musicGain = null;
+    this.fadingMusic.set(oldSource, oldGain);
     setTimeout(() => {
-      try { oldSource.stop(); } catch { /* already stopped */ }
-      oldSource.disconnect();
-      oldGain.disconnect();
+      if (this.fadingMusic.delete(oldSource)) this.disposeMusic(oldSource, oldGain);
     }, fadeMs + 50);
+  }
+
+  setMasterVolume(volume: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 1));
+    if (this.audioContext && this.masterGain) {
+      this.masterGain.gain.setTargetAtTime(this.masterVolume, this.audioContext.currentTime, .025);
+    }
   }
 
   setVolume(category: AudioCategory, volume: number): void {
@@ -222,8 +256,6 @@ class AudioManager {
 
   async preloadAll(): Promise<void> {
     const audioFiles = [
-      { key: 'bgm_menu', url: '/audio/bgm_menu.mp3', category: 'music' as AudioCategory },
-      { key: 'bgm_battle', url: '/audio/bgm_battle.mp3', category: 'music' as AudioCategory },
       { key: 'sfx_shot', url: '/audio/sfx_shot.mp3', category: 'sfx' as AudioCategory },
       { key: 'sfx_explosion', url: '/audio/sfx_explosion.mp3', category: 'sfx' as AudioCategory },
       { key: 'sfx_hit', url: '/audio/sfx_hit.mp3', category: 'sfx' as AudioCategory },

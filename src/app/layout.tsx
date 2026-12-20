@@ -9,6 +9,7 @@ import { LoadingScreen } from '@/components/loading/LoadingScreen';
 import { ClientErrorBoundary } from '@/components/game/ClientErrorBoundary';
 import { AccessibilityEnforcer } from '@/components/ui/AccessibilityEnforcer';
 import { UpdateBanner } from '@/components/ui/UpdateBanner';
+import { GameVolume } from '@/components/ui/GameVolume';
 import { LandscapeGate } from '@/components/ui/LandscapeGate';
 
 export const metadata: Metadata = {
@@ -78,6 +79,7 @@ export default function RootLayout({
             </ClientErrorBoundary>
           </ReduceMotionProvider>
           <NavMenu />
+          <GameVolume />
           <LoadingScreen />
           <UpdateBanner />
           <LandscapeGate />

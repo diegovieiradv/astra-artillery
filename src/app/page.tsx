@@ -7,7 +7,8 @@ import { warmSelectionArt } from './characters/selectionAssets';
 import { IllustratedLoading } from '@/components/loading/IllustratedLoading';
 import { InstallAstra } from '@/components/ui/InstallAstra';
 import { useGameStore } from '@/stores/gameStore';
-import { audioManager, initAudioFromSettings } from '@/utils/audio';
+import { audioManager } from '@/utils/audio';
+import { useArenaMusic } from '@/hooks/useArenaMusic';
 import { useI18n } from '@/hooks/useI18n';
 import styles from './page.module.css';
 
@@ -43,15 +44,10 @@ export default function HomePage() {
   // Memoize particles to avoid re-renders
   const particles = useMemo(() => PARTICLE_POSITIONS, []);
 
+  useArenaMusic('menu', settings);
   useEffect(() => {
-    initAudioFromSettings(settings);
-    audioManager.preloadAll().catch(console.warn);
-    audioManager.play('bgm_menu', 'music', { loop: true, volume: 0.4 });
-
-    return () => {
-      audioManager.stopMusic();
-    };
-  }, [settings.musicVolume, settings.musicEnabled, settings.sfxVolume, settings.sfxEnabled]);
+    void audioManager.preloadAll().catch(() => {});
+  }, []);
 
   useEffect(() => () => { attempt.current += 1; }, []);
 

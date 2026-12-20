@@ -1,0 +1,38 @@
+.hud {
+  position: absolute;
+  z-index: 17;
+  top: clamp(50px, 6.4dvh, 64px);
+  inset-inline: max(9px, 3vw);
+  display: flex;
+  justify-content: space-between;
+  gap: min(1.5vw, 18px);
+  pointer-events: none;
+}
+.badge {
+  width: min(244px, 45%);
+  min-width: 0;
+  padding: .22rem .46rem .32rem;
+  color: #502e44;
+  border: 2px solid #54364e;
+  border-radius: .8rem .65rem .78rem .66rem;
+  background: linear-gradient(145deg, #fff5d6, #ffdba6);
+  box-shadow: 0 3px 0 #4a3049, inset 0 0 0 1px #ffedc1;
+}
+.badge[data-rival='true'] { background: linear-gradient(145deg, #faedd4, #e6bdca); }
+.name { display: flex; gap: .28rem; align-items: center; min-width: 0; font-size: clamp(.64rem, 1.55vw, .88rem); line-height: 1.1; }
+.name strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name svg { flex: none; }
+.name span { white-space: nowrap; font-size: .82em; margin-inline-start: auto; font-weight: 900; }
+.track { width: 100%; height: clamp(7px, 1.7vh, 13px); border: 2px solid #59384e;
+  border-radius: 999px; background: #6a4255; overflow: hidden; }
+.fill { height: 100%; border-radius: inherit;
+  background: linear-gradient(#ffa579 0 21%, #ee6f6b 23% 52%, #c74358 57% 100%);
+  transition: width 220ms ease-out;
+}
+.badge[data-low='true'] .fill { background: linear-gradient(#ffc39b 0 22%, #ee7855 23% 55%, #c94643 57% 100%); }
+@media (max-height: 520px) {
+  .hud { top: 46px; inset-inline: max(8px, 2vw); }
+  .badge { width: min(188px, 45%); padding: .12rem .34rem .18rem; }
+  .name svg { width: 15px; height: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .fill { transition: none; } }

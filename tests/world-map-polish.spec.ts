@@ -25,6 +25,7 @@ test('mobile atlas jumps to a region, preserves locked stages and starts the sel
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(412);
   await page.screenshot({ path: 'test-results/map-mobile.png', fullPage: true });
   await first.click();
+  await page.getByRole('button', { name: 'Pular diálogo' }).click();
   await expectReady(page).toHaveURL(/\/game$/);
 });
 
