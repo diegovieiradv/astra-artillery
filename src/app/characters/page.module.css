@@ -124,6 +124,11 @@
   .roster p { font-size: .69rem; margin: 2px 0 5px; }
 }
 
+@media (orientation: landscape) {
+  /* The volume button is fixed in the top-left corner throughout the game. */
+  .header { padding-inline-start: clamp(12px, calc(62px - 3.35vw), 48px); }
+}
+
 /* Short landscape keeps both panels on the same row and compacts whitespace rather than copy. */
 @media (max-height: 530px) and (orientation: landscape) {
   .page {
@@ -133,7 +138,7 @@
     --card-gap: clamp(4px, 1dvh, 6px);
     padding: 6px clamp(9px, 2vw, 23px) 9px;
   }
-  .header { gap: 9px; margin-bottom: 9px; }
+  .header { gap: 9px; margin-bottom: 9px; padding-inline-start: 48px; }
   .header h1 { font-size: clamp(1.30rem, 6.6dvh, 2.05rem); text-shadow: 0 2px #392039; }
   .header :global(.astra-kicker), .details :global(.astra-kicker) { font-size: .61rem; letter-spacing: .09em; }
   .header :global(.astra-button) { padding: .27rem .45rem; font-size: .74rem; box-shadow: 0 3px var(--astra-rust); }

@@ -68,6 +68,7 @@
 }
 .hudOverlay {
   min-width: 0;
+  min-height: 44px;
   display: flex;
   justify-content: flex-end;
   align-items: flex-start;
