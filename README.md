@@ -4,6 +4,10 @@ Jogo autoral de estratégia 2D por turnos, com visual cartoon e partidas no nave
 
 **[Jogar no navegador](https://astra-artillery.vercel.app/)** · [Ver no portfólio](https://portfolio-diego-vieira.vercel.app/projetos/astra-artillery)
 
+![Capa ilustrada de Astra Artillery, jogo de estratégia 2D com visual cartoon](https://raw.githubusercontent.com/diegovieiradv/portfolio-diego-vieira/HEAD/public/projects/astra-artillery-cover.webp)
+
+*Capa ilustrada do projeto; não é uma captura da interface.*
+
 ## Como jogar
 
 - **Primeiro acesso:** digite seu nome e escolha um dos dez emblemas para liberar **Jogar**. A mesma identidade aparece na campanha e na sala online, mas não determina o herói. Seu primeiro acesso à sala liga esse perfil a um código de seis dígitos; editar nome ou emblema não muda o código.
