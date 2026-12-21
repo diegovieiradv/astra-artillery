@@ -1,7 +1,10 @@
 'use client';
 
 import { LandscapeGate } from '@/components/ui/LandscapeGate';
+import * as ExpeditionChallenges from '@/game/data/campaignChallenges';
 import { campaignProjectile } from '@/game/data/campaignPresets';
+import { CampaignTacticalControl } from '@/components/game/CampaignTactical';
+import { readCampaignTactical, TACTICAL_SNAPSHOT_EVENT, USE_TACTICAL_EVENT, type CampaignTacticalSnapshot } from '@/game/data/campaignTactical';
 import { useEffect, useId, useMemo, useRef, useState, useCallback, type Ref } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePhaserGame } from '@/hooks/usePhaserGame';
@@ -23,12 +26,15 @@ import { BATTLE_HEALTH_EVENT, type BattleEndEvent, type BattleHealthSnapshot } f
 import { getArena } from '@/game/maps/arenas';
 import { ArenaAmbience } from '@/components/game/ArenaAmbience';
 import { arenaArtworkUrl } from '@/game/presentation/arenaArtwork';
+import { BOSS_TELEGRAPH_EVENT, type BossTelegraphSnapshot } from '@/game/data/bossTelegraphs';
+import { BossAttackNotice } from '@/components/game/BossAttackNotice';
 import { SHOT_HUD_EVENT, type ShotHudSnapshot } from '@/game/presentation/shotHud';
 import { ShotPanel } from '@/components/game/ShotPanel';
 import { dailyFor, DAILY_REWARD, fulfillsDaily, getTournament, advanceTournament, saveTournament,
   loadModeBattle, modeRules, MODE_RETURN, MODE_TITLES } from '@/game/data/offlineModes';
 import { getXpReward } from '@/game/data/playerLevels';
 import { getMasteryXpReward } from '@/game/data/characterMastery';
+import { campaignChallengePassed, getCampaignChallenge } from '@/game/data/campaignChallenges';
 import { getTrainingMode } from '@/game/data/trainingMode';
 import { GUIDED_TRAINING_EVENT, type GuidedFeedback } from '@/game/data/guidedTraining';
 import { GuidedPractice } from '@/components/game/GuidedPractice';
@@ -57,12 +63,13 @@ type ResultsPosterProps = {
   onRetry?: () => void;
   modeName?: string;
   modeNote?: string;
+  challenge?: { title: string; status: string; emblem: string; earned: boolean };
   onCharacters: () => void;
 };
 
 export function BattleResultsPoster({
   winner, turns, damageDealt, damageTaken, creditsEarned = 0, opponent, stageNumber, stageName, finalStage,
-  backdrop, reduceMotion, headingRef, onMap, onCharacters, onRetry, modeName, modeNote,
+  backdrop, reduceMotion, headingRef, onMap, onCharacters, onRetry, modeName, modeNote, challenge,
 }: ResultsPosterProps) {
   const heading = useId();
   const publishedWin = winner === 'player';
@@ -133,6 +140,12 @@ export function BattleResultsPoster({
                 : draw ? 'A partida terminou empatada.' : `${opponent} foi mais forte desta vez.`)}
             </p>
             {publishedWin && creditsEarned > 0 && <p>+{creditsEarned.toLocaleString('pt-BR')} créditos Astra</p>}
+            {challenge && (
+              <p className={styles.challengeResult}>
+                <strong>Desafio opcional: {challenge.title}.</strong> {challenge.status}{' '}
+                {challenge.earned ? 'Recompensa conquistada:' : 'Recompensa:'} {challenge.emblem}.
+              </p>
+            )}
             <dl className={styles.stats}>
               {stats.map(([label, value, icon]) => (
                 <div className={styles.stat} key={label}>
@@ -147,8 +160,11 @@ export function BattleResultsPoster({
           <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={onMap}>
             {modeName ? `Voltar: ${modeName}` : publishedWin && !finalStage ? 'Próxima fase' : 'Voltar ao mapa'} <span aria-hidden="true">→</span>
           </button>
-          {(!modeName || onRetry) && <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry ?? onCharacters}>
-            {modeName ? 'Jogar novamente' : 'Mudar personagem'}
+          {onRetry && <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>
+            {modeName ? 'Jogar novamente' : 'Tentar de novo'}
+          </button>}
+          {!modeName && <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onCharacters}>
+            Mudar personagem
           </button>}
         </footer>
       </article>
@@ -177,6 +193,8 @@ export default function GameClient() {
   const guidedExercise = mode?.kind === 'training' ? getTrainingMode(mode.exercise) : undefined;
   const [guidedAttempt, setGuidedAttempt] = useState<GuidedFeedback>();
   const [modeNote, setModeNote] = useState<string>();
+  const [bossAttack, setBossAttack] = useState<BossTelegraphSnapshot>(null);
+  const [tacticalHud, setTacticalHud] = useState<CampaignTacticalSnapshot>();
   const [shotHud, setShotHud] = useState<ShotHudSnapshot>();
   const { settings, completeCampaignBattle } = useGameStore();
   const handledResults = useRef(new Set<string>());
@@ -282,6 +300,7 @@ export default function GameClient() {
         }
         const credits = completeCampaignBattle(levelId, {
           battleId: result.battleId,
+          challengePassed: campaignChallengePassed(getCampaignChallenge(levelId), result),
           damageTaken: result.cpuDamageDealt,
           stars: result.turnsPlayed <= 5 ? 3 : result.turnsPlayed <= 10 ? 2 : 1,
           turns: result.turnsPlayed,
@@ -307,6 +326,7 @@ export default function GameClient() {
     difficulty,
     modeRules: rules,
     campaignProjectile: battle.campaignProjectile,
+    campaignTactical: modeKind ? undefined : battle.campaignTactical,
     enabled: Boolean(playerCharacter && cpuCharacter),
   });
 
@@ -325,6 +345,8 @@ export default function GameClient() {
     game.events.once('battle-ready', onBattleReady);
     game.events.on(BATTLE_HEALTH_EVENT, setBattleHealth);
     game.events.on(SHOT_HUD_EVENT, setShotHud);
+    game.events.on(BOSS_TELEGRAPH_EVENT, setBossAttack);
+    game.events.on(TACTICAL_SNAPSHOT_EVENT, setTacticalHud);
     game.events.on(GUIDED_TRAINING_EVENT, setGuidedAttempt);
 
     const onPauseToggle = (data: { paused: boolean }) => {
@@ -343,10 +365,16 @@ export default function GameClient() {
       game.events.off('battle-ready', onBattleReady);
       game.events.off(BATTLE_HEALTH_EVENT, setBattleHealth);
       game.events.off(SHOT_HUD_EVENT, setShotHud);
+      game.events.off(BOSS_TELEGRAPH_EVENT, setBossAttack);
+      game.events.off(TACTICAL_SNAPSHOT_EVENT, setTacticalHud);
       game.events.off(GUIDED_TRAINING_EVENT, setGuidedAttempt);
       game.events.off('pause-toggle', onPauseToggle);
     };
   }, [isReady, game, startBattle]);
+
+  const useCampaignTactical = useCallback(() => {
+    game?.scene.getScene('BattleScene')?.events.emit(USE_TACTICAL_EVENT);
+  }, [game]);
 
   const handleResume = useCallback(() => {
     const battleScene = game?.scene.getScene('BattleScene');
@@ -407,7 +435,8 @@ export default function GameClient() {
       if (player && rival && selectedLevel) {
         setBattleConfig({ playerCharacter: player, cpuCharacter: rival,
           levelId: selectedLevel.arenaId, difficulty: selectedLevel.difficulty,
-          campaignProjectile: campaignProjectile(saved?.campaignProjectile) });
+          campaignProjectile: campaignProjectile(saved?.campaignProjectile),
+          campaignTactical: readCampaignTactical(saved?.campaignTactical) });
         return;
       }
     } catch { /* Fall back to selecting a hero again. */ }
@@ -445,6 +474,9 @@ export default function GameClient() {
 
   const playedLevel = mode ? undefined : LEVELS.find((level) => level.arenaId === levelId);
   const boss = playedLevel?.bossConfig;
+  const optionalChallenge = playedLevel ? ExpeditionChallenges.getCampaignChallenge(playedLevel.arenaId) : undefined;
+  const challengeEarned = Boolean(playedLevel && useGameStore.getState().completedLevels[playedLevel.arenaId]?.challengeCompleted);
+  const challengePassed = Boolean(optionalChallenge && result && winner === 'player' && ExpeditionChallenges.campaignChallengePassed(optionalChallenge, result));
 
   useEffect(() => {
     if (result && !showEnding) resultsHeading.current?.focus({ preventScroll: true });
@@ -485,7 +517,13 @@ export default function GameClient() {
           finalStage={!mode && levelId === CAMPAIGN_FINAL_LEVEL}
           modeName={modeName}
           modeNote={modeNote}
-          onRetry={mode?.kind === 'sandbox' || mode?.kind === 'training' ? () => window.location.reload() : undefined}
+          challenge={optionalChallenge ? {
+            title: optionalChallenge.title,
+            status: challengePassed && challengeEarned ? 'Concluído nesta tentativa.' : challengeEarned ? 'Já concluído.' : 'Não concluído.',
+            emblem: optionalChallenge.cosmeticName ? `${optionalChallenge.emblemName} + ${optionalChallenge.cosmeticName} (Oficina)` : optionalChallenge.emblemName,
+            earned: challengeEarned,
+          } : undefined}
+          onRetry={playedLevel || mode?.kind === 'sandbox' || mode?.kind === 'training' ? () => window.location.reload() : undefined}
           creditsEarned={creditsEarned}
           backdrop={artState === 'ready' ? artUrl : undefined}
           reduceMotion={settings.reduceMotion}
@@ -535,6 +573,9 @@ export default function GameClient() {
         
         <div className={styles.gameTopHud}>
           <div className={styles.hudOverlay} data-testid="arena-weather-row">
+          {arenaVisible && !photoMode && !modeKind && battle.campaignTactical &&
+            <CampaignTacticalControl choice={battle.campaignTactical} snapshot={tacticalHud}
+              blocked={isPaused || Boolean(result)} onUse={useCampaignTactical} />}
           {!photoMode && <WeatherIndicator weather={currentWeather} />}
           {arenaVisible && <PhotoMode active={photoMode} onToggle={togglePhoto} />}
           <button
@@ -561,6 +602,7 @@ export default function GameClient() {
           </div>
         </div>
 
+        {arenaVisible && !photoMode && bossAttack && <BossAttackNotice attack={bossAttack} />}
         {arenaVisible && !photoMode && !result && shotHud && <ShotPanel shot={shotHud} />}
         {arenaVisible && !photoMode && !result && guidedExercise?.guided &&
           <GuidedPractice skill={guidedExercise.guided} title={guidedExercise.name} feedback={guidedAttempt} />}

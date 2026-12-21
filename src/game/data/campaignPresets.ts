@@ -52,3 +52,12 @@ export function setActiveCampaignPreset(preset?: CampaignPreset): boolean {
     return true;
   } catch { return false; }
 }
+
+export function getCampaignProjectileEffect(projectile: string): string {
+  switch (campaignProjectile(projectile)) {
+    case 'bounce_shot': return 'Quica uma vez no chão ou no topo de uma plataforma. Depois do quique, ainda pode acertar o rival.';
+    case 'piercing_shot': return 'Atravessa uma cobertura frágil (caixote) por disparo. Para em pedra, cristal ou plataforma.';
+    case 'cluster_shot': return 'Se ficar tempo suficiente no ar, se divide em três. Os fragmentos não somam dano no mesmo alvo.';
+    default: return 'Trajetória padrão, sem quique, divisão ou perfuração.';
+  }
+}

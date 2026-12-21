@@ -12,6 +12,10 @@ import {
   generateInitialWind,
   getProjectilePhysicsConfig
 } from '../physics/Ballistics';
+import {
+  activeVariant, bounceTrajectory, fanTrajectories, mayBounce, terrainMaterial,
+  CLUSTER_ARM_TIME, CLUSTER_DAMAGE_SCALE, CLUSTER_TERRAIN_SCALE,
+} from '../physics/ProjectileVariants';
 import { advanceProjectileCursor } from '../physics/ProjectilePlayback';
 import type { PlatformBounds } from '../physics/ArenaTerrain';
 import { createTerrainGrid, carveTerrain, isTerrainCellSolid, terrainCellCenter, terrainContainsPoint, terrainRuns, type TerrainGrid } from '../physics/TerrainCutouts';
@@ -21,11 +25,16 @@ import { GAME_EVENTS } from '../config/phaser';
 import { getArena, ArenaDef } from '../maps/arenas';
 import { arenaProps, crystalImpulse, CRYSTAL_PUSH_RADIUS, type ArenaProp } from '../maps/arenaProps';
 import { drawArenaProp } from '../presentation/arenaPropArt';
-import { GUIDED_TRAINING_EVENT, guidedFeedback } from '../data/guidedTraining';
+import { GUIDED_TRAINING_EVENT, GUIDED_REPOSITION_DISTANCE, advancedGuidedSkill, guidedFeedback, guidedLessonHit } from '../data/guidedTraining';
 import { trainingScenario, trainingTarget, type ModeRules, type ModeShot } from '../data/offlineModes';
 import { getCampaignPlayerLevelBonus } from '../data/playerLevels';
 import { battleCampaignProjectile, type CampaignProjectile } from '../data/campaignPresets';
+import { readCampaignTactical, tacticalRepair, tacticalShieldDamage, tacticalImpulse,
+  TACTICAL_SNAPSHOT_EVENT, USE_TACTICAL_EVENT, type CampaignTactical } from '../data/campaignTactical';
 import { LEVELS } from '../data/levels';
+import { BOSS_TELEGRAPH_EVENT, bossTelegraphAction, bossTelegraphKnockback, getBossTelegraph,
+  isInBossDanger, prepareBossTelegraph, type BossTelegraphDefinition, type BossTelegraphSnapshot,
+  type PendingBossTelegraph } from '../data/bossTelegraphs';
 import { 
   BossEntity, 
   BossConfig, 
@@ -36,8 +45,6 @@ import {
   applyEnvironmentChange,
   createBossEntity,
   getBossArchetype,
-  VERDANT_GUARDIAN_CONFIG,
-  VERDANT_GUARDIAN_SPECIAL_ATTACKS
 } from '../systems/BossSystem';
 import { getProjectileType, PROJECTILE_TYPES, ProjectileTypeConfig } from '../data/projectiles';
 import { CameraController, CameraShakeIntensity } from '../systems/CameraController';
@@ -49,16 +56,32 @@ import { ScreenFlash } from '../systems/ScreenFlash';
 import { PauseSystem } from '../systems/PauseSystem';
 import { GamepadManager } from '../../utils/gamepad';
 
+type ClusterTrack = {
+  sprite: Phaser.GameObjects.Sprite;
+  trajectory: TrajectoryPoint[];
+  cursor: number;
+  checked: number;
+  impact?: TrajectoryPoint;
+};
+
 type BattleProjectile = Phaser.GameObjects.Sprite & {
   owner: 'player' | 'cpu';
   trajectory: TrajectoryPoint[];
   cursor: number;
   checkedSample: number;
+  variant?: ReturnType<typeof activeVariant>;
+  profile?: ProjectilePhysicsConfig;
+  ignoredFragile?: ArenaTile;
+  passedFragileExit?: boolean;
+  bounced?: boolean;
+  clusterTracks?: ClusterTrack[];
+  clusterImpacts?: TrajectoryPoint[];
 };
 
 interface BattleSceneData {
   modeRules?: ModeRules;
   campaignProjectile?: CampaignProjectile;
+  campaignTactical?: CampaignTactical;
   playerCharacterId: string;
   cpuCharacterId: string;
   levelId: string;
@@ -118,6 +141,11 @@ export class BattleScene extends Phaser.Scene {
   private battleId = '';
   private modeRules?: ModeRules;
   private campaignProjectile: CampaignProjectile = 'normal';
+  private tacticalChoice?: CampaignTactical;
+  private tacticalUses = 0;
+  private tacticalShieldArmed = false;
+  private tacticalMessage = '';
+  private tacticalSnapshotKey = '';
   private shots: ModeShot[] = [];
   private elapsedMillis = 0;
 
@@ -167,6 +195,10 @@ export class BattleScene extends Phaser.Scene {
   private isBossBattle = false;
   private bossConfig?: BossConfig;
   private bossEntity?: BossEntity;
+  private bossTelegraph?: BossTelegraphDefinition;
+  private pendingBossTelegraph?: PendingBossTelegraph;
+  private bossDangerArt?: Phaser.GameObjects.Graphics;
+  private bossDangerLabels: Phaser.GameObjects.Text[] = [];
   private bossDialogueText?: Phaser.GameObjects.Text;
   private bossIntroShown = false;
   
@@ -187,6 +219,12 @@ export class BattleScene extends Phaser.Scene {
     this.cosmeticArt = getWorkshopCosmetics(equippedCosmetics);
     this.modeRules = data.modeRules;
     this.campaignProjectile = battleCampaignProjectile(data.levelId, Boolean(data.modeRules), data.campaignProjectile);
+    this.tacticalChoice = !this.modeRules && LEVELS.some(level => level.arenaId === data.levelId)
+      ? readCampaignTactical(data.campaignTactical) : undefined;
+    this.tacticalUses = 0;
+    this.tacticalShieldArmed = false;
+    this.tacticalMessage = '';
+    this.tacticalSnapshotKey = '';
     this.shots = [];
     this.lastShotPower = null;
     this.shotHudKey = '';
@@ -210,9 +248,13 @@ export class BattleScene extends Phaser.Scene {
     
     const level = this.modeRules ? undefined : LEVELS.find(({ arenaId }) => arenaId === this.levelId);
     this.isBossBattle = !!level?.isBoss;
+    this.bossTelegraph = this.isBossBattle ? getBossTelegraph(this.levelId) : undefined;
+    this.pendingBossTelegraph = undefined;
+    this.bossDangerArt = undefined;
+    this.bossDangerLabels = [];
     this.bossConfig = level?.bossConfig ? {
       ...level.bossConfig,
-      specialAttacks: level.bossConfig.id === 'verdant_guardian' ? VERDANT_GUARDIAN_SPECIAL_ATTACKS : {},
+      specialAttacks: {}, // Signature moves run through the announced turn sequence below.
     } : undefined;
 
     if (this.isBossBattle && this.bossConfig) {
@@ -312,6 +354,9 @@ export class BattleScene extends Phaser.Scene {
     this.ground = this.add.rectangle(960, Math.min(arena.groundY, 940), 1920, 200, 0x37474f).setOrigin(0.5, 0);
     this.physics.add.existing(this.ground, true);
     this.ground.setVisible(false);
+    const ledge = this.add.graphics().setDepth(-1);
+    ledge.lineStyle(4, 0x463749, .86).lineBetween(0, this.ground.y, 1920, this.ground.y);
+    ledge.lineStyle(2, 0xf7e0a2, .9).lineBetween(0, this.ground.y - 1, 1920, this.ground.y - 1);
     
     const region = LEVELS.find(({ arenaId }) => arenaId === this.levelId)?.regionId ?? 'green_valley';
     const palette = PLATFORM_PALETTES[region] ?? PLATFORM_PALETTES.green_valley;
@@ -329,6 +374,17 @@ export class BattleScene extends Phaser.Scene {
       this.terrainTiles.push(tile);
       this.syncTerrain(tile);
     };
+    const guided = this.modeRules?.training?.guided;
+    if (guided === 'cover') {
+      addTile({ x: arena.playerStartX + 210, y: this.ground.y - 76, width: 82, height: 152 }, palette);
+    }
+    if (guided === 'reposition') {
+      const x = arena.playerStartX + GUIDED_REPOSITION_DISTANCE;
+      this.add.line(x, this.ground.y - 15, 0, 0, 60, 0, 0xfbd58c, .95).setLineWidth(4).setDepth(3);
+      this.add.text(x, this.ground.y - 76, 'MARCA', {
+        color: '#ffe09e', fontSize: '20px', fontStyle: 'bold', stroke: '#392637', strokeThickness: 5,
+      }).setOrigin(.5).setDepth(3);
+    }
     (this.modeRules?.training ? [] : arena.platforms).forEach(p => addTile(p, palette));
     (this.modeRules?.training ? [] : arenaProps(arena.id)).forEach(p => addTile(p, PROP_PALETTES[p.kind], p));
   }
@@ -357,11 +413,13 @@ export class BattleScene extends Phaser.Scene {
     if (grid.remaining === rows * cols) {
       if (tile.prop) {
         drawArenaProp(g, tile.prop.kind, grid, tile.prop.durability, tile.prop.durability, this.levelId);
+        this.paintMaterialBadge(tile, left, top);
         return;
       }
       g.fillStyle(outline, .28).fillRoundedRect(left + 4, top + 8, width, height, 8);
       g.fillStyle(fill, 1).fillRoundedRect(left, top, width, height, 8);
       g.fillStyle(rim, 1).fillRoundedRect(left + 2, top + 2, width - 4, Math.min(10, height / 3), 4);
+      g.lineStyle(2, 0xffecab, .95).lineBetween(left + 6, top + 2, left + width - 6, top + 2);
       g.lineStyle(3, outline, 1).strokeRoundedRect(left, top, width, height, 8);
       const planks = Math.max(1, Math.floor(width / 68));
       g.lineStyle(2, outline, .43);
@@ -392,18 +450,38 @@ export class BattleScene extends Phaser.Scene {
           g.fillStyle(row === 0 ? rim : outline, row === 0 ? .95 : .52);
           g.fillRect(a, b, cellWidth, Math.min(4, cellHeight / 3));
           g.lineBetween(a, b, c, b);
+          if (!tile.prop && row === 0) g.lineStyle(2, 0xffecab, .95).lineBetween(a, b, c, b);
         }
         if ((col * 7 + row * 5) % 4 === 0) {
           g.fillStyle(rim, .32).fillRect(a + cellWidth * .26, b + cellHeight * .55, cellWidth * .36, 2.2);
         }
       }
     }
+    if (tile.prop) {
+      const firstSolid = tile.solids[0];
+      if (firstSolid) this.paintMaterialBadge(tile, firstSolid.x - firstSolid.width / 2, firstSolid.y - firstSolid.height / 2);
+    }
   }
 
-  private damageTerrain(x: number, y: number): boolean {
+  private paintMaterialBadge(tile: ArenaTile, left: number, top: number) {
+    const g = tile.texture;
+    const x = left + 12;
+    const y = top + 11;
+    g.fillStyle(0x3d2a3b, .95).fillRoundedRect(x - 9, y - 8, 18, 16, 4);
+    if (terrainMaterial(tile.prop?.kind) === 'fragile') {
+      g.lineStyle(2, 0xffdc80, 1);
+      g.lineBetween(x + 3, y - 5, x - 3, y);
+      g.lineBetween(x - 3, y, x + 2, y + 1);
+      g.lineBetween(x + 2, y + 1, x - 2, y + 5);
+    } else {
+      g.lineStyle(2, 0xeee6ff, 1).strokeRoundedRect(x - 5, y - 4, 10, 8, 2);
+    }
+  }
+
+  private damageTerrain(x: number, y: number, distanceScale = 1): boolean {
     let terrainHit = false;
     for (const tile of this.terrainTiles) {
-      const removed = carveTerrain(tile.grid, x, y, TERRAIN_BLAST[tile.prop?.kind ?? 'platform']);
+      const removed = carveTerrain(tile.grid, x, y, TERRAIN_BLAST[tile.prop?.kind ?? 'platform'] * distanceScale);
       if (!removed.length) continue;
       terrainHit = true;
       this.syncTerrain(tile);
@@ -680,6 +758,8 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard!.on('keydown-SHIFT', () => this.useAbility());
     this.input.keyboard!.on('keydown-ESC', () => this.togglePause());
     this.input.keyboard!.on('keydown-P', () => this.togglePause());
+    this.events.on(USE_TACTICAL_EVENT, this.useTactical, this);
+    this.events.once('shutdown', () => this.events.off(USE_TACTICAL_EVENT, this.useTactical, this));
     
     this.events.on('mobile-input', (input: { left: boolean; right: boolean; angleUp: boolean; angleDown: boolean; fire: boolean; ability: boolean }) => {
       this.mobileControls = input;
@@ -730,6 +810,7 @@ export class BattleScene extends Phaser.Scene {
     }
     
     this.handleInput(delta);
+    this.emitTacticalSnapshot();
     this.updateFighterVisual(this.playerVisual, this.player, time, true);
     this.updateFighterVisual(this.rivalVisual, this.cpu, time, false);
     this.updateTrajectoryPreview();
@@ -869,13 +950,21 @@ export class BattleScene extends Phaser.Scene {
     const shot = this.add.sprite(origin.x, origin.y, spriteKey)
       .setScale(scale)
       .setDepth(10);
-    this.projectile = Object.assign(shot, { trajectory, owner, cursor: 0, checkedSample: -1 });
+    const training = Boolean(this.modeRules?.training);
+    const campaign = !this.modeRules && LEVELS.some(level => level.arenaId === this.levelId);
+    const variant = activeVariant(projectileTypeConfig?.id ?? 'normal', owner === 'player', campaign || training);
+    if (variant && !this.textures.exists(spriteKey)) shot.setTexture(this.textures.exists('astra_orb') ? 'astra_orb' : 'projectile');
+    this.projectile = Object.assign(shot, {
+      trajectory, owner, cursor: 0, checkedSample: -1, variant,
+      profile: variant ? getProjectilePhysicsConfig(variant) : undefined,
+    });
     this.cameraController.followProjectile(this.projectile);
   }
 
   private updateProjectile(delta: number): void {
     const proj = this.projectile;
     if (!proj || this.currentPhase !== 'projectile_flying') return;
+    if (proj.clusterTracks) { this.updateCluster(proj, delta); return; }
     const { trajectory } = proj;
     const target = proj.owner === 'player' ? this.cpuEntity : this.playerEntity;
     const cursor = advanceProjectileCursor(proj.cursor, delta, PHYSICS_CONFIG.fixedTimeStep);
@@ -883,9 +972,45 @@ export class BattleScene extends Phaser.Scene {
     // Test every crossed physics sample even when rendering misses a frame.
     for (let i = proj.checkedSample + 1; i <= until; i++) {
       const sample = trajectory[i];
-      if (this.shotHitsAt(sample, target) || i === trajectory.length - 1) {
+      const hitActor = this.shotHitsActor(sample, target);
+      const outside = sample.x < -20 || sample.x > 1940;
+      const ground = sample.y >= this.ground.y;
+      const previous = trajectory[i - 1];
+      if (proj.ignoredFragile && !terrainContainsPoint([proj.ignoredFragile.grid], sample.x, sample.y)) {
+        proj.passedFragileExit = true;
+      }
+      const tile = !hitActor && !outside && !ground ? this.terrainTiles.find(entry =>
+        (entry !== proj.ignoredFragile || proj.passedFragileExit) &&
+        terrainContainsPoint(entry.solids, sample.x, sample.y)) : undefined;
+      if (proj.variant === 'piercing_shot' && tile && !proj.ignoredFragile &&
+        i < trajectory.length - 1 && terrainMaterial(tile.prop?.kind) === 'fragile') {
+        proj.ignoredFragile = tile;
+        const shot = this.shots.at(-1);
+        if (shot) shot.pierced = true;
+        this.paintVariantPulse(sample, 0xffd786);
+        continue;
+      }
+      if (!hitActor && !outside && proj.variant === 'bounce_shot' && proj.profile && (ground || tile)) {
+        const surfaceY = ground ? this.ground.y : tile!.grid.y - tile!.grid.height / 2;
+        if (mayBounce(ground ? 'ricochet' : terrainMaterial(tile?.prop?.kind), previous, sample, surfaceY, Boolean(proj.bounced))) {
+          proj.bounced = true;
+          const shot = this.shots.at(-1);
+          if (shot) shot.bounced = true;
+          proj.trajectory = bounceTrajectory(sample, surfaceY, this.currentWind, this.config, proj.profile);
+          proj.cursor = 0;
+          proj.checkedSample = -1;
+          proj.setPosition(sample.x, surfaceY - 4);
+          this.paintVariantPulse({ x: sample.x, y: surfaceY }, 0x9df4ff);
+          return;
+        }
+      }
+      if (hitActor || outside || ground || tile || i === trajectory.length - 1) {
         proj.setPosition(sample.x, sample.y);
         this.projectileImpact();
+        return;
+      }
+      if (proj.variant === 'cluster_shot' && proj.profile && sample.t >= CLUSTER_ARM_TIME && sample.y >= 5) {
+        this.splitProjectile(proj, sample);
         return;
       }
     }
@@ -904,8 +1029,63 @@ export class BattleScene extends Phaser.Scene {
     this.rocketFx.travel(x, y, proj.rotation, this.time.now, proj.scaleX);
   }
 
+  private paintVariantPulse(point: { x: number; y: number }, color: number) {
+    const ring = this.add.circle(point.x, point.y, 11, color, .12).setStrokeStyle(3, color, 1).setDepth(12);
+    this.tweens.add({ targets: ring, scale: 2.4, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
+  }
+
+  private splitProjectile(proj: BattleProjectile, origin: TrajectoryPoint) {
+    const paths = fanTrajectories(origin, this.currentWind, this.config, proj.profile!);
+    const shot = this.shots.at(-1);
+    if (shot) shot.split = true;
+    this.paintVariantPulse(origin, 0xffb578);
+    const fragmentScale = proj.scaleX * .68;
+    proj.clusterTracks = paths.map((trajectory, i) => {
+      const sprite = i === 1 ? proj : this.add.sprite(origin.x, origin.y, proj.texture.key).setDepth(10);
+      sprite.setPosition(origin.x, origin.y).setScale(fragmentScale);
+      return { sprite, trajectory, cursor: 0, checked: -1 };
+    });
+  }
+
+  private updateCluster(proj: BattleProjectile, delta: number) {
+    const tracks = proj.clusterTracks!;
+    for (const track of tracks) {
+      if (track.impact) continue;
+      const { trajectory } = track;
+      track.cursor = advanceProjectileCursor(track.cursor, delta, PHYSICS_CONFIG.fixedTimeStep);
+      const until = Math.min(trajectory.length - 1, Math.floor(track.cursor));
+      for (let i = track.checked + 1; i <= until; i++) {
+        const sample = trajectory[i];
+        if (!this.shotHitsAt(sample, this.cpuEntity) && i < trajectory.length - 1) continue;
+        track.impact = sample;
+        track.sprite.setPosition(sample.x, sample.y).setVisible(false);
+        this.paintVariantPulse(sample, 0xffb578);
+        break;
+      }
+      track.checked = until;
+      if (!track.impact) {
+        const sample = trajectory[until];
+        track.sprite.setPosition(sample.x, sample.y).setRotation(Math.atan2(sample.vy, sample.vx));
+      }
+    }
+    if (!tracks.every(track => track.impact)) return;
+
+    proj.clusterImpacts = tracks.map(track => track.impact!);
+    const target = this.cpuEntity;
+    const closest = proj.clusterImpacts.reduce((best, point) =>
+      Math.hypot(point.x - target.x, point.y - (target.y - 22)) <
+      Math.hypot(best.x - target.x, best.y - (target.y - 22)) ? point : best);
+    for (const track of tracks) if (track.sprite !== proj) track.sprite.destroy();
+    proj.setPosition(closest.x, closest.y);
+    this.projectileImpact(); // One damage evaluation, one resolution event and one turn.
+  }
+
+  private shotHitsActor(point: TrajectoryPoint, target: CharacterEntity): boolean {
+    return Phaser.Math.Distance.Between(point.x, point.y, target.x, target.y - 30) < 36;
+  }
+
   private shotHitsAt(point: TrajectoryPoint, target: CharacterEntity): boolean {
-    if (Phaser.Math.Distance.Between(point.x, point.y, target.x, target.y - 30) < 36 ||
+    if (this.shotHitsActor(point, target) ||
         point.y >= this.ground.y || point.x < -20 || point.x > 1940) return true;
     return this.terrainTiles.some(tile => terrainContainsPoint(tile.solids, point.x, point.y));
   }
@@ -915,7 +1095,7 @@ export class BattleScene extends Phaser.Scene {
     
     const impactX = this.projectile.x;
     const impactY = this.projectile.y;
-    const { owner } = this.projectile;
+    const { owner, clusterImpacts, bounced } = this.projectile;
     
     const target = owner === 'player' ? this.cpuEntity : this.playerEntity;
     const attacker = owner === 'player' ? this.playerEntity : this.cpuEntity;
@@ -940,9 +1120,12 @@ export class BattleScene extends Phaser.Scene {
       COMBAT_CONFIG.baseDamage,
       attackerChar.stats.attack,
       targetChar.stats.defense,
-      shotDamage * mitigation * (profile?.damageMultiplier ?? 1)
+      shotDamage * mitigation * (profile?.damageMultiplier ?? 1) * (clusterImpacts ? CLUSTER_DAMAGE_SCALE : 1)
     );
-    if (shot) shot.hit = damage > 0;
+    if (shot) {
+      shot.hit = damage > 0;
+      if (shot.hit && bounced) shot.ricochetHit = true;
+    }
     if (playerShot) {
       delete this.activeSpecial.damage;
       delete this.activeSpecial.radius;
@@ -950,7 +1133,17 @@ export class BattleScene extends Phaser.Scene {
       delete this.activeSpecial.shield;
     }
     
-    const terrainHit = this.damageTerrain(impactX, impactY);
+    const coverBlocked = training?.guided === 'cover'
+      && this.terrainTiles.some(tile => terrainContainsPoint(tile.solids, impactX, impactY));
+    let terrainHit = coverBlocked;
+    if (clusterImpacts) {
+      for (const point of clusterImpacts) {
+        const hit = this.damageTerrain(point.x, point.y, CLUSTER_TERRAIN_SCALE);
+        terrainHit = terrainHit || hit;
+      }
+    } else if (training?.guided !== 'cover') {
+      terrainHit = this.damageTerrain(impactX, impactY);
+    }
     const impactSize = this.impactEffects.getImpactSize(terrainHit ? Math.max(damage, 18) : damage, COMBAT_CONFIG.baseDamage * 2);
     const isCritical = damage > COMBAT_CONFIG.baseDamage * 1.5;
     const isMiss = damage === 0 && !terrainHit;
@@ -998,10 +1191,21 @@ export class BattleScene extends Phaser.Scene {
     this.emitEvent(GAME_EVENTS.PROJECTILE_IMPACT, { x: impactX, y: impactY, damage, target: target.id });
     if (training?.guided && shot) {
       const towardTarget = Math.sign(target.x - attacker.x) || 1;
-      this.emitEvent(GUIDED_TRAINING_EVENT, guidedFeedback(training.guided, {
+      const skill = training.guided;
+      if (skill === 'reposition') {
+        shot.repositioned = attacker.x >= getArena(this.levelId).playerStartX + GUIDED_REPOSITION_DISTANCE;
+      }
+      const ricochetShot: ModeShot & { bounced?: boolean } = shot;
+      this.emitEvent(GUIDED_TRAINING_EVENT, guidedFeedback(skill, {
         attempt: this.shots.length,
-        hits: this.shots.filter(attempt => attempt.hit).length,
-        hit: shot.hit,
+        hits: this.shots.filter(attempt => guidedLessonHit(skill, attempt)).length,
+        hit: guidedLessonHit(skill, shot),
+        physicalHit: shot.hit,
+        bounced: ricochetShot.bounced,
+        covered: coverBlocked,
+        repositioned: shot.repositioned,
+        distance,
+        wrongSide: (this.playerAngle < 90 && towardTarget < 0) || (this.playerAngle > 90 && towardTarget > 0),
         pastTarget: towardTarget * (impactX - target.x),
         angle: this.playerAngle,
       }));
@@ -1043,6 +1247,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private applyDamage(target: CharacterEntity, damage: number, x: number, y: number): number {
+    if (target.id === 'player' && damage > 0 && this.tacticalShieldArmed) {
+      const shield = tacticalShieldDamage(damage, true);
+      damage = shield.damage;
+      this.tacticalShieldArmed = false;
+      this.tacticalMessage = shield.absorbed > 0 ? `Escudo protegeu ${shield.absorbed} PV.` : 'Escudo desfeito.';
+      this.emitTacticalSnapshot();
+    }
     const applied = Math.min(target.hp, damage);
     target.hp -= applied;
     const visual = target.id === 'player' ? this.playerVisual : this.rivalVisual;
@@ -1172,7 +1383,8 @@ export class BattleScene extends Phaser.Scene {
     const exercise = this.modeRules?.training;
     if (!exercise) return;
     const lesson = trainingScenario(exercise, this.shots, this.turnNumber);
-    const x = Phaser.Math.Clamp(this.player.x + lesson.distance, 260, 1680);
+    const origin = advancedGuidedSkill(exercise.guided) ? getArena(this.levelId).playerStartX : this.player.x;
+    const x = Phaser.Math.Clamp(origin + lesson.distance, 260, 1680);
     const body = this.cpu.body as Phaser.Physics.Arcade.Body;
     body.reset(x, this.ground.y);
     this.cpuEntity.x = x;
@@ -1234,6 +1446,8 @@ export class BattleScene extends Phaser.Scene {
         this.onBossPhaseChange(phaseTransition);
       }
       
+      if (this.runBossTelegraphTurn()) return;
+
       const params = executeBossTurn(
         this.bossEntity,
         this.playerEntity.x,
@@ -1270,6 +1484,93 @@ export class BattleScene extends Phaser.Scene {
     const trajectory = calculateTrajectory(params);
     this.launchProjectile(trajectory, 'cpu');
     this.emitEvent(GAME_EVENTS.CPU_SHOT, { params, trajectory });
+  }
+
+  private publishBossTelegraph(snapshot: BossTelegraphSnapshot): void {
+    this.game.events.emit(BOSS_TELEGRAPH_EVENT, snapshot);
+  }
+
+  private runBossTelegraphTurn(): boolean {
+    const definition = this.bossTelegraph;
+    if (!definition) return false;
+    const action = bossTelegraphAction(this.turnNumber, this.pendingBossTelegraph);
+    if (action === 'none') {
+      this.publishBossTelegraph(null);
+      return false;
+    }
+
+    this.currentPhase = 'resolving';
+    if (action === 'announce') {
+      const pending = prepareBossTelegraph(definition, this.player.x, this.turnNumber);
+      this.pendingBossTelegraph = pending;
+      this.drawBossDanger(pending, true);
+      this.playSfx('sfx_ability', { volume: 0.5 });
+      this.publishBossTelegraph({ state: 'warning', name: definition.name, warning: definition.warning,
+        counter: definition.counter, resolveTurn: pending.resolveTurn, zones: pending.zones });
+      // Announcing consumes the boss's turn. The marker remains fixed while the player acts.
+      this.emitEvent(GAME_EVENTS.TURN_END);
+      return true;
+    }
+
+    const pending = this.pendingBossTelegraph!;
+    this.pendingBossTelegraph = undefined;
+    this.bossDangerArt?.destroy();
+    this.bossDangerArt = undefined;
+    for (const label of this.bossDangerLabels) label.destroy();
+    this.bossDangerLabels = [];
+    this.drawBossDanger(pending, false);
+    const caught = isInBossDanger(pending, this.player.x);
+    let applied = 0;
+    if (caught) {
+      const damage = Math.max(1, Math.round(definition.damage * this.shop.damageTaken * (1 - (this.activeSpecial.shield ?? 0))));
+      delete this.activeSpecial.shield;
+      applied = this.applyDamage(this.playerEntity, damage, this.player.x, this.player.y);
+      this.cpuDamageDealt += applied;
+      const pushed = bossTelegraphKnockback(pending, this.player.x);
+      if (pushed !== this.player.x && this.playerEntity.hp > 0) {
+        // Use Arcade velocity/collisions rather than teleporting the sprite through obstacles.
+        const body = this.player.body as Phaser.Physics.Arcade.Body | null;
+        if (body?.enable) {
+          body.setVelocityX((pushed - this.player.x) / .3);
+          this.time.delayedCall(300, () => { if (body.enable) body.setVelocityX(0); });
+        }
+      }
+    }
+    this.publishBossTelegraph({ state: caught ? 'hit' : 'dodged', name: definition.name, damage: applied });
+    if (this.playerEntity.hp <= 0) this.emitEvent(GAME_EVENTS.CHARACTER_KO, { characterId: 'player' });
+    else this.time.delayedCall(550, () => this.emitEvent(GAME_EVENTS.TURN_END));
+    return true;
+  }
+
+  private drawBossDanger(pending: PendingBossTelegraph, warning: boolean): void {
+    const { definition, zones } = pending;
+    // Hashing, distinct glyphs and text communicate danger without relying on color.
+    const graphics = this.add.graphics().setDepth(warning ? 7 : 14);
+    const floor = this.ground.y;
+    const top = warning ? 165 : 125;
+    for (const { left, right } of zones) {
+      const width = right - left;
+      graphics.fillStyle(definition.color, warning ? .17 : .33).fillRect(left, top, width, floor - top + 20);
+      graphics.lineStyle(4, 0xfff5dc, .88).strokeRect(left, top, width, floor - top + 20);
+      graphics.fillStyle(0x261a32, .88).fillRect(left, floor - 36, width, 39);
+      for (let x = left + 7; x < right - 2; x += 16) {
+        graphics.lineStyle(3, 0xffecc5, .94).lineBetween(x, floor - 3, Math.min(x + 11, right - 2), floor - 32);
+      }
+      if (warning) {
+        const label = this.add.text((left + right) / 2, floor - 57, definition.glyph === '❄' ? 'ZONA DE GELO' : definition.glyph, {
+          fontFamily: "'Trebuchet MS', system-ui, sans-serif",
+          fontSize: definition.glyph === '❄' ? '25px' : '40px', fontStyle: 'bold', color: '#fff5dc',
+          stroke: '#291c33', strokeThickness: 6,
+        }).setOrigin(.5).setDepth(15);
+        this.bossDangerLabels.push(label);
+      }
+    }
+    if (warning) this.bossDangerArt = graphics;
+    else if (this.reduceFighterMotion || this.registry.get('reducedBattleFx') === true) {
+      this.time.delayedCall(220, () => graphics.destroy());
+    } else {
+      this.tweens.add({ targets: graphics, alpha: 0, duration: 470, onComplete: () => graphics.destroy() });
+    }
   }
 
   private onBossPhaseChange(phase: any): void {
@@ -1356,6 +1657,57 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  private canUseTactical(): boolean {
+    return !!this.tacticalChoice && !this.battleEnded && !this.pauseSystem?.isPaused() &&
+      !this.tacticalUses && this.currentTurn === 'player' && this.currentPhase === 'aiming';
+  }
+
+  private emitTacticalSnapshot(): void {
+    if (!this.tacticalChoice) return;
+    const snapshot = { ready: this.canUseTactical(), used: this.tacticalUses === 1, message: this.tacticalMessage };
+    const key = `${snapshot.ready}|${snapshot.used}|${snapshot.message}`;
+    if (key === this.tacticalSnapshotKey) return;
+    this.tacticalSnapshotKey = key;
+    this.game.events.emit(TACTICAL_SNAPSHOT_EVENT, snapshot);
+  }
+
+  private useTactical(): void {
+    if (!this.canUseTactical()) return;
+    if (this.tacticalChoice === 'shield') {
+      this.tacticalShieldArmed = true;
+      this.tacticalMessage = 'Escudo armado para o próximo acerto.';
+    } else if (this.tacticalChoice === 'repair') {
+      const heal = tacticalRepair(this.playerEntity.hp, this.playerEntity.maxHp);
+      if (!heal) {
+        this.tacticalMessage = 'Vida cheia. A carga foi mantida.';
+        this.emitTacticalSnapshot();
+        return;
+      }
+      this.playerEntity.hp += heal;
+      this.emitHealthSnapshot();
+      this.tacticalMessage = `Reparo: +${heal} PV.`;
+    } else {
+      const { x, y, facing } = this.playerEntity;
+      const direction = facing === 'right' ? 1 : -1;
+      const destination = tacticalImpulse(x, direction > 0, (sample) =>
+        Math.abs(sample - this.cpuEntity.x) < 64 || this.terrainTiles.some(tile =>
+          [y - 28, y - 66].some(height => terrainContainsPoint(tile.solids, sample + 28 * direction, height))));
+      if (Math.abs(destination - x) < 4) {
+        this.tacticalMessage = 'Caminho bloqueado. A carga foi mantida.';
+        this.emitTacticalSnapshot();
+        return;
+      }
+      this.playerEntity.x = destination;
+      (this.player.body as Phaser.Physics.Arcade.Body).reset(destination, y);
+      // Keep the move already spent this turn; only the boost is free.
+      this.movementOrigin += destination - x;
+      this.tacticalMessage = 'Impulso usado. Mire da nova posição.';
+    }
+    this.tacticalUses = 1;
+    this.playSfx('sfx_ability', { volume: 0.35 });
+    this.emitTacticalSnapshot();
+  }
+
   private useAbility(): void {
     if (this.modeRules?.allowSpecial === false || this.battleEnded || this.pauseSystem.isPaused() || this.currentTurn !== 'player' ||
       (this.currentPhase !== 'aiming' && this.currentPhase !== 'charging') || this.playerEntity.abilityCooldown > 0) return;
@@ -1408,6 +1760,8 @@ export class BattleScene extends Phaser.Scene {
       playerDamageDealt: this.playerDamageDealt,
       cpuDamageDealt: this.cpuDamageDealt,
       shots: this.shots.slice(),
+      tacticalUses: !this.modeRules && LEVELS.some(level => level.arenaId === this.levelId) ? this.tacticalUses : undefined,
+      ricochetHit: this.shots.some(shot => shot.ricochetHit),
       remainingHpPercent: 100 * this.playerEntity.hp / this.playerEntity.maxHp,
       elapsedSeconds: Math.round(this.elapsedMillis / 1000),
     };

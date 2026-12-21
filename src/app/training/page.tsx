@@ -127,7 +127,7 @@ export default function TrainingPage() {
                       aria-label={`${mode.name} - ${unlocked ? (complete ? 'Concluído' : 'Disponível') : 'Bloqueado'}`}>
                       <span className={styles.cardHeader}>
                         <span className={styles.icon} aria-hidden="true">{CATEGORIES[mode.category].icon}</span>
-                        <span className={styles.difficulty} data-difficulty={mode.difficulty}>{mode.guided ? 'Treino guiado' : DIFFICULTIES[mode.difficulty]}</span>
+                        <span className={styles.difficulty} data-difficulty={mode.difficulty}>{mode.guided ? mode.difficulty === 'beginner' ? 'Treino guiado' : 'Guiado · avançado' : DIFFICULTIES[mode.difficulty]}</span>
                       </span>
                       <strong>{mode.name}</strong>
                       <span className={styles.description}>{mode.description}</span>

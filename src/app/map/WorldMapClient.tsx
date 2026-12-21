@@ -5,12 +5,16 @@ import { campaignVictory } from '@/game/data/campaignRewards';
 import { LEVELS, REGION_ORDER, type LevelConfig, type RegionId } from '@/game/data/levels';
 import { getCampaignEnemy } from '@/game/characters/campaignEnemies';
 import { battleArtPath } from '@/game/characters/battleArt';
+import { CAMPAIGN_PROJECTILES, getCampaignProjectileEffect, type CampaignProjectile } from '@/game/data/campaignPresets';
+import { getBossTelegraph } from '@/game/data/bossTelegraphs';
+import { getCampaignChallenge } from '@/game/data/campaignChallenges';
 import styles from './WorldMapClient.module.css';
 
 interface WorldMapClientProps {
   unlockedLevels: string[];
-  completedLevels: Record<string, { stars: number; bestTurns: number; bestDamage: number }>;
+  completedLevels: Record<string, { stars: number; bestTurns: number; bestDamage: number; challengeCompleted?: boolean }>;
   reduceMotion: boolean;
+  projectile: CampaignProjectile;
   onStartBattle: (level: LevelConfig) => void;
 }
 
@@ -35,7 +39,7 @@ const REGION_ART: Record<RegionId, { name: string; glyph: string; color: string 
 
 const DIFFICULTY = { easy: 'Fácil', normal: 'Normal', hard: 'Difícil' } as const;
 
-export default function WorldMapClient({ unlockedLevels, completedLevels, onStartBattle, reduceMotion }: WorldMapClientProps) {
+export default function WorldMapClient({ unlockedLevels, completedLevels, onStartBattle, reduceMotion, projectile }: WorldMapClientProps) {
   const [regionId, setRegionId] = useState<RegionId>('green_valley');
   const [previewId, setPreviewId] = useState<number | null>(null);
 
@@ -54,6 +58,9 @@ export default function WorldMapClient({ unlockedLevels, completedLevels, onStar
   const featuredUnlocked = isUnlocked(featured);
   const firstClear = !completedLevels[featured.arenaId];
   const reward = campaignVictory(featured.arenaId, firstClear);
+  const bossTelegraph = getBossTelegraph(featured.arenaId);
+  const challenge = getCampaignChallenge(featured.arenaId);
+  const challengeCompleted = Boolean(completedLevels[featured.arenaId]?.challengeCompleted);
   const fieldEnemy = featured.bossConfig
     ? { id: featured.bossConfig.characterId, name: featured.bossConfig.name }
     : getCampaignEnemy(featured.arenaId);
@@ -140,6 +147,10 @@ export default function WorldMapClient({ unlockedLevels, completedLevels, onStar
             <p><strong>Objetivo:</strong> {featured.isBoss ? 'Derrotar o chefe' : 'Derrotar o rival'}</p>
             {reward && <p><strong>Vitória:</strong> {reward.credits.toLocaleString('pt-BR')} Créditos Astra
               {reward.firstClearBonus > 0 && <small> (inclui bônus da primeira vitória)</small>}</p>}
+            <p><strong>Projétil ativo: {CAMPAIGN_PROJECTILES[projectile]}.</strong> {getCampaignProjectileEffect(projectile)}</p>
+            {bossTelegraph && <p><strong>Aviso do chefe:</strong> {bossTelegraph.warning} {bossTelegraph.counter}</p>}
+            {challenge && <p><strong>Desafio opcional: {challenge.title}.</strong> {challenge.description}{' '}
+              <strong>{challengeCompleted ? 'Emblema conquistado:' : 'Emblema:'}</strong> {challenge.emblemName}{challenge.cosmeticName ? ` + ${challenge.cosmeticName} (Oficina)` : ''}.</p>}
           </div>
           <button type="button" className={styles.enter} disabled={!featuredUnlocked}
             onClick={() => featuredUnlocked && onStartBattle(featured)}>

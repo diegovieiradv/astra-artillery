@@ -1,0 +1,53 @@
+.setup, .control button {
+  border: 2px solid #77495a;
+  border-radius: 9px;
+  background: #ffe4a8;
+  color: #402338;
+  font: inherit;
+  font-weight: 850;
+  padding: 3px 7px;
+  white-space: nowrap;
+}
+.setup { min-height: 30px; }
+.setup:focus-visible, .control button:focus-visible, .options input:focus-visible { outline: 2px solid #8952af; outline-offset: 3px; }
+.dialog {
+  color: #402338;
+  background: #ffebbd;
+  border: 3px solid #77495a;
+  border-radius: 15px;
+  padding: clamp(10px, 3vw, 20px);
+  inline-size: min(25rem, calc(100vw - 24px));
+  max-block-size: 94dvh;
+  margin: auto;
+  overflow: auto;
+}
+.dialog::backdrop { background: #271935b8; }
+.dialog h2 { font-size: 1.28rem; font-weight: 900; }
+.dialog p { font-size: .83rem; margin-block: 3px 8px; }
+.options { border: 1px solid #98636b; border-radius: 8px; padding: 6px; margin-bottom: 8px; }
+.options legend { font-size: .78rem; font-weight: 800; padding-inline: 4px; }
+.options label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 6px;
+  padding: 4px 5px;
+  cursor: pointer;
+}
+.options label:has(input:checked) { background: #f2cb88; border-radius: 6px; }
+.options small { grid-column: 2; font-size: .76rem; line-height: 1.12; }
+.control { position: relative; align-self: flex-start; color: #fff1cc; font-size: .83rem; pointer-events: auto; }
+.control button { min-height: 40px; min-width: 44px; box-shadow: 0 2px #35223a; }
+.control button:disabled { opacity: .75; cursor: not-allowed; }
+.control button small { font-size: .75em; }
+.feedback:not(:empty) {
+  position: absolute; inset: calc(100% + 3px) 0 auto auto;
+  min-width: 130px; max-width: 160px;
+  padding: 3px 5px; border-radius: 6px;
+  background: #41263bf5; font-size: .75rem; line-height: 1.18;
+  pointer-events: none;
+}
+@media (max-height: 420px) {
+  .control { font-size: .72rem; }
+  .control button { min-height: 40px; }
+}

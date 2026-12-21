@@ -1,0 +1,24 @@
+.notice {
+  position: absolute;
+  z-index: 24;
+  top: clamp(79px, 23dvh, 155px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(390px, calc(100% - 24px));
+  padding: 6px 10px;
+  border: 2px solid #ffdc94;
+  border-radius: 8px;
+  background: #302237f5;
+  color: #fff0d1;
+  box-shadow: 0 3px #211926;
+  text-align: center;
+  font-size: clamp(.74rem, 1.8vw, .96rem);
+  line-height: 1.18;
+  pointer-events: none;
+}
+.notice[data-state='warning'] { border-style: dashed; }
+.notice p { margin: 2px 0 0; }
+.when { display: inline-block; margin-inline-start: 7px; color: #ffe4ad; font-size: .86em; }
+@media (max-height: 400px) and (orientation: landscape) {
+  .notice { padding: 4px 7px; width: min(324px, calc(100% - 22px)); }
+}

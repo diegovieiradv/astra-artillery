@@ -112,12 +112,14 @@ export interface LevelData {
 }
 
 export interface BattleEndEvent {
+  ricochetHit?: boolean;
   battleId: string;
   winner: 'player' | 'cpu' | 'draw';
   turnsPlayed: number;
   playerDamageDealt: number;
   cpuDamageDealt: number;
   shots?: import('../game/data/offlineModes').ModeShot[];
+  tacticalUses?: number;
   remainingHpPercent?: number;
   elapsedSeconds?: number;
 }

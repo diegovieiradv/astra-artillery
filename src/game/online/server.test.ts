@@ -16,6 +16,40 @@ describe('duelo privado', () => {
     act('hero', b.session, { id: invite.id, hero: 'luna' });
     return { state, act, a, b, c, id: invite.id };
   };
+  it('exige as duas confirmações e reaproveita apenas os jogadores da sala', () => {
+    const { state, act, a, b, id } = setup();
+    act('leave', a.session, { id });
+    const old = structuredClone(state.duels[id]);
+    act('rematch', a.session, { id });
+    act('rematch', a.session, { id });
+    expect(Object.keys(state.duels)).toEqual([id]);
+    expect(act('snapshot', b.session).view.duels[0].rematch?.confirmed).toEqual([true, false]);
+    act('cancel-rematch', a.session, { id });
+    expect(state.duels[id].rematch).toBeUndefined();
+    act('rematch', a.session, { id });
+    act('rematch', b.session, { id });
+    const nextId = state.duels[id].rematch?.nextId;
+    expect(nextId).toBeTruthy();
+    expect(nextId).not.toBe(id);
+    expect(state.duels[nextId!]).toMatchObject({ members: old.members, hp: [100, 100], heroes: [null, null], shots: [0, 0], turn: 0, winner: null, rewardEligible: false });
+    const { rematch: _rematch, ...preserved } = state.duels[id];
+    expect(preserved).toEqual(old);
+    act('rematch', b.session, { id });
+    expect(Object.keys(state.duels)).toHaveLength(2);
+    act('hero', a.session, { id: nextId, hero: 'bolt' });
+    act('hero', b.session, { id: nextId, hero: 'nova' });
+    expect(act('snapshot', a.session).view.duels[0].heroes).toEqual(['bolt', 'nova']);
+  });
+
+  it('não carrega a confirmação de uma revanche expirada', () => {
+    const { state, act, a, b, id } = setup();
+    act('leave', a.session, { id });
+    act('rematch', a.session, { id });
+    act('rematch', b.session, { id }, 190_001);
+    expect(Object.keys(state.duels)).toEqual([id]);
+    expect(state.duels[id].rematch?.confirmed).toEqual([false, true]);
+  });
+
   it('reusa o código com sessão independente e publica somente o perfil', () => {
     const { act, a, b } = setup();
     expect(a.view.me?.code).toMatch(/^\d{6}$/);

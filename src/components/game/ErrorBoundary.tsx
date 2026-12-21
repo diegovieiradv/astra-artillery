@@ -52,7 +52,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         return this.props.fallback;
       }
 
-      const t = getI18n().t;
+      const i18n = getI18n();
+      const t = (key: string) => i18n.t(key);
 
       return (
         <div className="mx-auto mt-12 flex min-h-[220px] w-[min(34rem,92vw)] items-center justify-center rounded-[22px] border-[3px] border-[var(--astra-ink)] bg-[var(--astra-paper)] p-6 text-[var(--astra-ink)] shadow-[0_5px_0_var(--astra-rust)]" role="alert">

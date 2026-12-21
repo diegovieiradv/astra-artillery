@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { CampaignEmblems } from '@/components/game/CampaignEmblems';
 import { OnlineProfile } from '@/components/game/OnlineProfile';
 import { motion } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
@@ -510,6 +511,7 @@ export default function ProfilePage() {
         {activeTab === 'medals' && (
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>MEDALHAS DE COMBATE</h2>
+            <CampaignEmblems completed={completedLevels} />
             <div className={styles.medalsGrid}>
               {medals.map((medal) => (
                 <div key={medal.id} className={`${styles.medalItem} ${medal.earned ? styles.medalEarned : styles.medalLocked}`}>

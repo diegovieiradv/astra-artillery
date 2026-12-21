@@ -52,5 +52,6 @@ export type Duel = {
   started: boolean; deadline: number; last: Shot | null;
   winner: Side | 'draw' | null; shots: [number, number]; rewardEligible: boolean;
   endedAt: number | null;
+  rematch?: { confirmed: [boolean, boolean]; expiresAt: number; nextId?: string };
 };
 export type OnlineView = { me: Profile | null; found?: Profile | null; invitations: Invitation[]; duels: Duel[] };

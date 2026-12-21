@@ -56,3 +56,29 @@ describe('treinos guiados', () => {
     expect(guidedFeedback('wind', { ...impact, hits: 1, hit: true }).message).toContain('vento mudou de lado');
   });
 });
+
+describe('lições avançadas', () => {
+  it('não aprova acerto direto no treino de ricochete', () => {
+    const config = getTrainingMode('guided_ricochet')!;
+    expect(trainingScenario(config, [], 1).projectile).toBe('bounce_shot');
+    expect(trainingTarget(config, [hit])).toBe(false);
+    const bounced = { ...hit, ricochetHit: true };
+    expect(trainingTarget(config, [bounced])).toBe(true);
+  });
+
+  it('exige um acerto desde a nova posição', () => {
+    const config = getTrainingMode('guided_reposition')!;
+    expect(trainingTarget(config, [hit])).toBe(false);
+    expect(trainingTarget(config, [{ ...miss, repositioned: true }, hit])).toBe(false);
+    expect(trainingTarget(config, [{ ...hit, repositioned: true }])).toBe(true);
+  });
+
+  it('distingue a barreira e a distância sem chamar todo erro de quase acerto', () => {
+    const common = { attempt: 1, hits: 0, hit: false, angle: 45, pastTarget: -220, distance: 220 };
+    expect(guidedFeedback('cover', { ...common, covered: true }).message).toContain('bateu na cobertura');
+    expect(guidedFeedback('cover', common).message).toContain('ficou curto');
+    expect(guidedFeedback('cover', { ...common, pastTarget: 200 }).message).toContain('Passou do alvo');
+    expect(guidedFeedback('cover', { ...common, pastTarget: -35, distance: 63 }).message).toContain('Passou perto');
+    expect(guidedFeedback('ricochet', { ...common, physicalHit: true }).message).toContain('sem quicar');
+  });
+});

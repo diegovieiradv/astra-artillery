@@ -57,6 +57,31 @@ test('dois navegadores privados terminam um duelo e recebem créditos uma vez', 
       await expect(page.getByText(/Recompensa: \d+ créditos/)).toBeVisible();
       expect(await receipt()).toEqual(before);
     }
+    await one.getByRole('button', { name: 'Pedir revanche' }).click();
+    await expect(one.getByText(/Aguardando a confirmação/)).toBeVisible();
+    await expect(one.getByRole('heading', { name: 'Escolha seu herói' })).toHaveCount(0);
+    await two.reload();
+    await expect(two.getByRole('button', { name: 'Confirmar revanche' })).toBeVisible();
+    await expect(two.getByRole('heading', { name: 'Escolha seu herói' })).toHaveCount(0);
+    await two.getByRole('button', { name: 'Confirmar revanche' }).click();
+    await one.getByRole('button', { name: 'Bolt', exact: true }).click();
+    await two.getByRole('button', { name: 'Nova', exact: true }).click();
+    await expect(one.getByText('Nova', { exact: true })).toBeVisible();
+    await expect(two.getByText('Bolt', { exact: true })).toBeVisible();
+    await two.reload();
+    await expect(two.getByRole('img', { name: 'Arena dos dois heróis' })).toBeVisible();
+    await two.getByRole('button', { name: 'Sair do duelo' }).click();
+    await two.getByRole('button', { name: 'Confirmar saída' }).click();
+    await expect(two.getByRole('heading', { name: 'Derrota' })).toBeVisible();
+    await two.getByRole('button', { name: 'Voltar ao lobby' }).click();
+    await two.getByText('Partidas anteriores').click();
+    await expect(two.getByRole('button', { name: /Ver resultado contra/ })).toHaveCount(2);
+    await two.getByRole('button', { name: /Ver resultado contra/ }).last().click();
+    await expect(two.getByText(/Recompensa: \d+ créditos/)).toBeVisible();
+    expect(await two.evaluate(() => {
+      const { state } = JSON.parse(localStorage.getItem('astra-artillery-save')!);
+      return [Object.keys(state.onlineDuelRewards).length, state.completedLevels];
+    })).toEqual([1, {}]);
     await two.goto('/profile');
     await expect(two.getByRole('link', { name: new RegExp(`Comandante Luna · #${target}`) })).toBeVisible();
   } finally {

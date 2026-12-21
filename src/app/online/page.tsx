@@ -52,6 +52,7 @@ export default function OnlinePage() {
   const [angle, setAngle] = useState(45);
   const [power, setPower] = useState(67);
   const [matchId, setMatchId] = useState<string | null>(null);
+  const [inLobby, setInLobby] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
   const [clock, setClock] = useState(Date.now());
   const [reward, setReward] = useState<number>();
@@ -59,8 +60,11 @@ export default function OnlinePage() {
   const generation = useRef(0);
   const reduceMotion = useGameStore((state) => state.settings.reduceMotion);
   const me = view?.me;
-  const match = view?.duels.find((duel) => duel.id === matchId) ??
-    view?.duels.find((duel) => duel.winner === null);
+  const selected = view?.duels.find((duel) => duel.id === matchId);
+  const activeMatch = view?.duels.find((duel) => duel.winner === null);
+  const rematchRound = selected?.rematch?.nextId === activeMatch?.id ? activeMatch : undefined;
+  const match = rematchRound ?? selected ?? activeMatch ??
+    (inLobby ? undefined : view?.duels.find((duel) => duel.rematch && !duel.rematch.nextId && duel.rematch.confirmed.some(Boolean)));
   const side = (match?.players.findIndex((p) => p.code === me?.code) ?? 0) as Side;
   const result = match?.winner;
   const isMyTurn = !!match?.started && result === null && (match.first + match.turn) % 2 === side;
@@ -95,7 +99,11 @@ export default function OnlinePage() {
   }, [match?.id, match?.winner]);
 
   useEffect(() => {
-    if (match?.id) setMatchId(match.id);
+    if (match?.id) {
+      setMatchId(match.id);
+      setReward(undefined);
+      setConfirmExit(false);
+    }
   }, [match?.id]);
 
   useEffect(() => {
@@ -195,6 +203,8 @@ export default function OnlinePage() {
           <button disabled={busy} onClick={() => void act('decline', { id: i.id })}>Recusar</button></>
           : <span>Convite enviado para {i.to.name}. Aguardando resposta.</span>}
       </div>)}
+      {view?.duels.filter(duel => duel.rematch && !duel.rematch.nextId && duel.rematch.confirmed.some(Boolean)).map(duel =>
+        <button key={duel.id} type="button" onClick={() => pickMatch(duel.id)}>Ver pedido de revanche de {duel.players.find(p => p.code !== me.code)?.name}</button>)}
       {!!view?.duels.length && <details><summary>Partidas anteriores</summary>
         {view.duels.map((duel) => <button key={duel.id} type="button" onClick={() => pickMatch(duel.id)}>
           Ver resultado contra {duel.players.find((p) => p.code !== me.code)?.name}
@@ -228,7 +238,20 @@ export default function OnlinePage() {
         <h2>{result === 'draw' ? 'Empate' : result === side ? 'Vitória!' : 'Derrota'}</h2>
         <p>{match.rewardEligible ? reward ? `Recompensa: ${reward} créditos no seu progresso local.` : 'Registrando recompensa…'
           : 'O duelo precisa de dois disparos de cada lado para premiar os jogadores.'}</p>
-        <button onClick={() => { setMatchId(null); setReward(undefined); }}>Voltar ao lobby</button>
+        <div className={styles.actions}>
+          {match.started && !match.rematch?.nextId && (
+            match.rematch?.confirmed[side] ? <>
+              <span>Aguardando a confirmação de {match.players[side === 0 ? 1 : 0].name}.</span>
+              <button disabled={busy} onClick={() => void act('cancel-rematch', { id: match.id })}>Retirar confirmação</button>
+            </> : <>
+              {match.rematch?.confirmed[side === 0 ? 1 : 0] && <span>Seu adversário pediu uma revanche.</span>}
+              <button disabled={busy || Boolean(activeMatch)} onClick={() => void act('rematch', { id: match.id })}>
+                {match.rematch?.confirmed[side === 0 ? 1 : 0] ? 'Confirmar revanche' : 'Pedir revanche'}
+              </button>
+            </>
+          )}
+          <button onClick={() => { setInLobby(true); setMatchId(null); setReward(undefined); }}>Voltar ao lobby</button>
+        </div>
       </div>}
       {result === null && (confirmExit ? <div className={styles.actions}>
         <p>{match.started ? 'Abandonar encerra a partida e dá a vitória ao adversário.' : 'Sair cancela a sala.'}</p>

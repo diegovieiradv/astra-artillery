@@ -6,6 +6,7 @@ import { MAX_CAMPAIGN_UPGRADE } from '@/game/data/campaignRewards';
 import { useGameStore } from '@/stores/gameStore';
 import { UpgradePanel } from './UpgradePanel';
 import { CosmeticsPanel } from './CosmeticsPanel';
+import { getChallengeForCosmetic } from '@/game/data/campaignChallenges';
 import { COSMETICS_DATA, UPGRADE_CATEGORIES, type TabId, type UpgradeCategory } from './constants';
 import { WorkshopIcon } from './WorkshopIcon';
 import styles from './page.module.css';
@@ -60,7 +61,7 @@ export default function WorkshopPage() {
 
   function handleCosmeticClick(id: string) {
     const item = COSMETICS_DATA.find((cosmetic) => cosmetic.id === id);
-    if (!item) return;
+    if (!item || (getChallengeForCosmetic(id) && !store.isCosmeticUnlocked(id))) return;
     if (store.isCosmeticEquipped(id)) {
       store.unequipCosmetic(item.slot);
       report(`${item.name} removido.`);
@@ -96,7 +97,7 @@ export default function WorkshopPage() {
       return;
     }
     const item = COSMETICS_DATA.find((value) => value.id === purchase.id);
-    if (!item) return;
+    if (!item || getChallengeForCosmetic(item.id)) return;
     if (!live.isCosmeticUnlocked(item.id)) {
       if (!live.spendCurrency(item.cost)) {
         report('Saldo insuficiente.', true);

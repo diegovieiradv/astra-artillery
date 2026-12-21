@@ -27,3 +27,8 @@
   .hero { font-size: .7rem; padding: 1px 4px; }
 }
 @media (max-height: 380px) { .header :global(.astra-kicker) { display: none; } }
+.preparation { margin-inline-start: auto; display: flex; align-items: center; gap: 6px; font-size: .8rem; }
+@media (max-width: 510px) {
+  .header { padding-inline-start: 46px; }
+  .preparation { flex-direction: column; align-items: flex-end; gap: 2px; font-size: .69rem; }
+}

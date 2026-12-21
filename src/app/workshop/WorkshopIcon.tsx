@@ -61,6 +61,7 @@ const finishColor = {
   ember: ['#ffc276', '#b74940'],
   fire: ['#ffc276', '#b74940'],
   wind: ['#cae2a8', '#6b9b86'],
+  canyon: ['#bdf9e5', '#8861c6'],
   gold: ['#ffe797', '#b98342'],
   void: ['#d0a3e4', '#775184'],
 } as const;
@@ -74,6 +75,10 @@ export function CosmeticMark({ id, slot }: { id: string; slot: string }) {
         <path d="M11 42c0-9 9-10 14-12l-1-9Q23 6 37 7q15 1 14 16l-3 8q12 3 14 12-25 10-51-1Z" fill={dark} />
         <path d="M23 23q0-14 13-16 15 0 16 13l-5 4-9-4-8 6z" fill={light} />
         <path d="m32 27 4 1m7-1h4m-7 9 8 4-8 4-8-4z" fill={light} />
+      </> : finish === 'canyon' ? <>
+        <path d="M8 39c12-12 26 8 43-6 11-9 6-23-5-23-8 0-13 7-10 13 2 5 10 6 14 1" fill="none" stroke={dark} strokeWidth="9" />
+        <path d="M8 39c12-12 26 8 43-6 11-9 6-23-5-23-8 0-13 7-10 13 2 5 10 6 14 1" fill="none" stroke={light} strokeWidth="3" />
+        <path d="m20 16 2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill={light} />
       </> : slot === 'trail' ? <>
         <path d="M7 43c8-13 16-11 25-11-6-3-10-3-16-1 10-15 22-9 40-22 6 16-2 27-14 31-17 7-24-4-35 3Z" fill={dark} />
         <path d="M16 39q9-3 21-5 12-4 17-15" fill="none" stroke={light} strokeWidth="4" />

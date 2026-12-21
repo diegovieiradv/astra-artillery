@@ -13,23 +13,22 @@ export function calculateTrajectory(
 ): TrajectoryPoint[] {
   const rad = degToRad(params.angle);
   
-  // Apply projectile physics modifiers
-  const gravity = config.gravity * (projectileConfig?.gravityModifier ?? 1.0);
-  const windAccel = params.wind * 8 * (projectileConfig?.windModifier ?? 1.0);
   const speed = params.power * config.baseProjectileSpeed * (projectileConfig?.speedModifier ?? 1.0);
+  return calculateTrajectoryFromVelocity({ x: params.startX, y: params.startY,
+    vx: Math.cos(rad) * speed, vy: -Math.sin(rad) * speed, t: 0 }, params.wind, config, projectileConfig);
+}
+
+/** Continues a fictional arena trajectory from a bounce/split without recalculating its initial launch speed. */
+export function calculateTrajectoryFromVelocity(start: TrajectoryPoint, wind: number,
+  config: typeof DEFAULT_BATTLE_CONFIG, projectileConfig?: ProjectilePhysicsConfig): TrajectoryPoint[] {
+  const gravity = config.gravity * (projectileConfig?.gravityModifier ?? 1.0);
+  const windAccel = wind * 8 * (projectileConfig?.windModifier ?? 1.0);
   // Projectile profiles use relative arcade drag, not per-pixel drag.
   const drag = (projectileConfig?.dragCoefficient ?? 0.02) / 100;
   const mass = projectileConfig?.mass ?? 1.0;
 
-  const v0 = speed;
-  const vx0 = Math.cos(rad) * v0;
-  const vy0 = -Math.sin(rad) * v0;
-
   const points: TrajectoryPoint[] = [];
-  let x = params.startX;
-  let y = params.startY;
-  let vx = vx0;
-  let vy = vy0;
+  let { x, y, vx, vy } = start;
   const dt = 1 / 60;
 
   for (let t = 0; t < 15; t += dt) {

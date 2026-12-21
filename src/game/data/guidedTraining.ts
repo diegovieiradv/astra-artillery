@@ -1,4 +1,4 @@
-export type GuidedSkill = 'angle' | 'power' | 'wind';
+export type GuidedSkill = 'angle' | 'power' | 'wind' | 'cover' | 'ricochet' | 'reposition';
 
 export const GUIDED_TRAINING_EVENT = 'guided-training-impact';
 
@@ -18,7 +18,30 @@ export const GUIDED_TRAINING = {
     hits: 2,
     instruction: 'Acerte com o vento em cada sentido. Observe a seta antes de repetir força e ângulo.',
   },
+  cover: {
+    distance: 510, hits: 1,
+    instruction: 'Acerte o alvo do outro lado da barreira. Levante a mira para passar por cima da cobertura.',
+  },
+  ricochet: {
+    distance: 650, hits: 1,
+    instruction: 'Com o Saltitante, faça a bola quicar no chão e só depois acertar o alvo. Acerto direto não conta.',
+  },
+  reposition: {
+    distance: 540, hits: 1,
+    instruction: 'Avance até a marca dourada à direita antes de carregar. Ajuste a mira à nova distância e acerte.',
+  },
 } satisfies Record<GuidedSkill, { distance: number; hits: number; instruction: string }>;
+
+export const GUIDED_REPOSITION_DISTANCE = 105;
+
+export function advancedGuidedSkill(skill?: GuidedSkill) {
+  return skill === 'cover' || skill === 'ricochet' || skill === 'reposition';
+}
+
+export function guidedLessonHit(skill: GuidedSkill, shot: { hit: boolean; ricochetHit?: boolean; repositioned?: boolean }) {
+  return shot.hit && (skill !== 'ricochet' || shot.ricochetHit === true)
+    && (skill !== 'reposition' || shot.repositioned === true);
+}
 
 export interface GuidedFeedback {
   attempt: number;
@@ -36,7 +59,8 @@ export function guidedScenario(skill: GuidedSkill, hits: number) {
 
 export function guidedFeedback(
   skill: GuidedSkill,
-  input: { attempt: number; hits: number; hit: boolean; pastTarget: number; angle: number },
+  input: { attempt: number; hits: number; hit: boolean; pastTarget: number; angle: number;
+    covered?: boolean; bounced?: boolean; repositioned?: boolean; physicalHit?: boolean; distance?: number; wrongSide?: boolean },
 ): GuidedFeedback {
   const { attempt, hits, hit, pastTarget, angle } = input;
   let message: string;
@@ -45,6 +69,20 @@ export function guidedFeedback(
     message = remaining <= 0 ? 'Na mosca! Exercício concluído.'
       : skill === 'power' ? 'Acertou o alvo perto! Agora carregue mais para o alvo distante.'
       : 'Acertou! O vento mudou de lado. Veja a seta e ajuste o próximo tiro.';
+  } else if (advancedGuidedSkill(skill)) {
+    if (input.wrongSide) message = 'O tiro saiu para o lado oposto. Vire a mira para o alvo antes de carregar.';
+    else if (input.covered) message = 'O tiro bateu na cobertura. Suba a mira e use a linha de prévia para passar por cima da barreira.';
+    else if (skill === 'reposition' && !input.repositioned) message = input.physicalHit
+      ? 'Acertou, mas ainda não conta. Avance até a marca dourada e acerte de lá.'
+      : 'Você ainda não chegou à marca dourada. Avance para a direita antes de tentar de novo.';
+    else if (skill === 'ricochet' && input.physicalHit) message = 'Acertou sem quicar. Encurte o primeiro arco para fazer a bola tocar o chão antes do alvo.';
+    else {
+      const bounceNote = skill === 'ricochet' ? (input.bounced ? 'Quicou! ' : 'Não quicou. ') : '';
+      if ((input.distance ?? Infinity) < 88) message = bounceNote + 'Passou perto. Ajuste um pouco a mira ou a carga.';
+      else if (Math.abs(pastTarget) < 24) message = bounceNote + 'Caiu na linha do alvo, mas longe na altura. Ajuste a inclinação da mira.';
+      else if (pastTarget > 0) message = bounceNote + 'Passou do alvo. Solte a carga um pouco antes.';
+      else message = bounceNote + 'O tiro ficou curto. Segure a carga um pouco mais.';
+    }
   } else if (Math.abs(pastTarget) < 24) {
     message = 'Caiu quase na mesma linha do alvo. Ajuste pouco a mira ou a força e tente de novo.';
   } else if (pastTarget > 0) {

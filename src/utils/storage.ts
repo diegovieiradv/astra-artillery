@@ -22,7 +22,7 @@ export interface SaveDataV1 {
   state: {
     selectedCharacterId: string | null;
     unlockedLevels: string[];
-    completedLevels: Record<string, { stars: number; bestTurns: number; bestDamage: number }>;
+    completedLevels: Record<string, { stars: number; bestTurns: number; bestDamage: number; challengeCompleted?: true }>;
     settings: {
       musicVolume: number;
       sfxVolume: number;

@@ -1,5 +1,6 @@
 'use client';
 
+import { getChallengeForCosmetic } from '@/game/data/campaignChallenges';
 import { COSMETIC_SLOTS, COSMETICS_DATA } from './constants';
 import { WorkshopIcon, CosmeticMark } from './WorkshopIcon';
 import styles from './page.module.css';
@@ -29,7 +30,8 @@ export function CosmeticsPanel({ balance, onCosmeticClick, isUnlocked, isEquippe
               {items.map((item) => {
                 const owned = isUnlocked(item.id);
                 const equipped = isEquipped(item.id);
-                const canBuy = balance >= item.cost;
+                const challenge = getChallengeForCosmetic(item.id);
+                const canBuy = !challenge && balance >= item.cost;
                 return (
                   <button key={item.id} className={styles.cosmeticCard} data-rarity={item.rarity}
                     aria-pressed={equipped} disabled={!owned && !canBuy}
@@ -38,7 +40,7 @@ export function CosmeticsPanel({ balance, onCosmeticClick, isUnlocked, isEquippe
                     <strong>{item.name}</strong>
                     <small>{rarityLabel[item.rarity] ?? item.rarity}</small>
                     <span className={styles.cosmeticAction}>
-                      {equipped ? 'Equipado · Remover' : owned ? 'Equipar' : item.cost === 0 ? 'Grátis' : (
+                      {equipped ? 'Equipado · Remover' : owned ? 'Equipar' : challenge ? `Meta: ${challenge.title}` : item.cost === 0 ? 'Grátis' : (
                         <><WorkshopIcon kind="coin" /> {item.cost.toLocaleString('pt-BR')}{!canBuy && ' · Sem saldo'}</>
                       )}
                     </span>

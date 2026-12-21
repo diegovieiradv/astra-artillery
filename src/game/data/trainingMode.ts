@@ -78,6 +78,16 @@ export const TRAINING_MODES: TrainingModeConfig[] = [
     objectives: [{ id: `guided_${guided}_goal`, description, target: GUIDED_TRAINING[guided].hits, unit: 'hits', optional: false }],
     rewards: [{ type: 'xp', value: 20 }],
   })),
+  ...([
+    ['cover', 'Por cima da barreira', 'Acerte o alvo atrás da cobertura.'],
+    ['ricochet', 'Quicada de mestre', 'Acerte com o Saltitante depois de um ricochete.'],
+    ['reposition', 'Novo ponto de mira', 'Avance até a marca e acerte a partir da nova posição.'],
+  ] as const).map(([guided, name, description]): TrainingModeConfig => ({
+    id: `guided_${guided}`, name, description, category: 'combined', guided,
+    difficulty: 'intermediate', duration: 3,
+    objectives: [{ id: `guided_${guided}_goal`, description, target: 1, unit: 'hits', optional: false }],
+    rewards: [{ type: 'xp', value: 30 }],
+  })),
   {
     id: 'angle_basics',
     name: 'Angulo Basico',

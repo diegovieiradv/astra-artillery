@@ -129,7 +129,7 @@ export const PROJECTILE_TYPES: Record<ProjectileTypeId, ProjectileTypeConfig> = 
   cluster_shot: {
     id: 'cluster_shot',
     name: 'Tiro em Cacho',
-    description: 'Divide-se em múltiplos sub-projéteis no ar, cobrindo área ampla.',
+    description: 'Na campanha e no treino, divide-se em três quando permanece no ar; os fragmentos não acumulam dano no mesmo alvo.',
     behavior: 'cluster',
     physics: {
       gravityModifier: 0.9,
@@ -160,7 +160,7 @@ export const PROJECTILE_TYPES: Record<ProjectileTypeId, ProjectileTypeConfig> = 
   piercing_shot: {
     id: 'piercing_shot',
     name: 'Tiro Perfurante',
-    description: 'Atravessa obstáculos e inimigos com raio reduzido, mas ignora cobertura.',
+    description: 'Na campanha e no treino, atravessa um caixote por disparo. Para em pedra, cristal ou plataforma.',
     behavior: 'piercing',
     physics: {
       gravityModifier: 0.8,
@@ -284,7 +284,7 @@ export const PROJECTILE_TYPES: Record<ProjectileTypeId, ProjectileTypeConfig> = 
   bounce_shot: {
     id: 'bounce_shot',
     name: 'Tiro Ricochete',
-    description: 'Ricocheteia em superfícies e inimigos até 3 vezes.',
+    description: 'Na campanha e no treino, quica uma vez no chão ou no topo de plataforma, em descida.',
     behavior: 'bounce',
     physics: {
       gravityModifier: 0.9,

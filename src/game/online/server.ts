@@ -72,6 +72,17 @@ export function applyAction(state: State, body: Record<string, unknown>, cookie:
   };
   const inPlay = (code: string) => Object.values(state.duels).some((duel) => duel.winner === null && duel.members.includes(code));
 
+  const makeDuel = (id: string, members: [string, string]): PrivateDuel => ({
+    id, members, heroes: [null, null], hp: [100, 100],
+    first: randomInt(2) as Side, seed: randomInt(1_000_000), turn: 0, created: now,
+    started: false, deadline: 0, last: null, winner: null, shots: [0, 0], rewardEligible: false, endedAt: null,
+  });
+  const clearInvites = (members: [string, string]) => {
+    for (const [id, invite] of Object.entries(state.invites)) {
+      if (members.some(code => code === invite.from || code === invite.to)) delete state.invites[id];
+    }
+  };
+
   for (const [id, invite] of Object.entries(state.invites)) {
     if (invite.until < now) { delete state.invites[id]; changed = true; }
   }
@@ -79,6 +90,8 @@ export function applyAction(state: State, body: Record<string, unknown>, cookie:
     if ((duel.endedAt !== null && duel.endedAt < now - 14 * DAY)
         || (!duel.started && duel.created < now - LOBBY_LIFE)) {
       delete state.duels[id]; changed = true;
+    } else if (duel.rematch && !duel.rematch.nextId && duel.rematch.expiresAt <= now) {
+      delete duel.rematch; changed = true;
     } else if (duel.started && duel.winner === null && duel.deadline < now) {
       const losingSide = ((duel.first + duel.turn) % 2) as Side;
       finish(duel, other(losingSide));
@@ -107,16 +120,41 @@ export function applyAction(state: State, body: Record<string, unknown>, cookie:
     if (action === 'accept') {
       if (inPlay(current.code) || inPlay(invite.from)) reject('Já existe um duelo em andamento.', 409);
       if (Object.keys(state.duels).length >= 2000) reject('A arena está temporariamente cheia.', 503);
-      state.duels[id] = {
-        id, members: [invite.from, current.code], heroes: [null, null], hp: [100, 100],
-        first: randomInt(2) as Side, seed: randomInt(1_000_000), turn: 0, created: now,
-        started: false, deadline: 0, last: null, winner: null, shots: [0, 0], rewardEligible: false, endedAt: null,
-      };
-      for (const [key, i] of Object.entries(state.invites)) {
-        if ([invite.from, current.code].some((code) => code === i.from || code === i.to)) delete state.invites[key];
-      }
+      const members: [string, string] = [invite.from, current.code];
+      state.duels[id] = makeDuel(id, members);
+      clearInvites(members);
     } else { delete state.invites[id]; }
     changed = true;
+  } else if (action === 'rematch' || action === 'cancel-rematch') {
+    const duel = state.duels[getId()];
+    if (!duel || !mine(duel)) return reject('Duelo não encontrado.', 404);
+    if (!duel.started || duel.winner === null) return reject('A revanche só fica disponível após o resultado.', 409);
+    if (!duel.rematch?.nextId) {
+      const side = duel.members.indexOf(current.code) as Side;
+      if (action === 'cancel-rematch') {
+        if (duel.rematch?.confirmed[side]) {
+          duel.rematch.confirmed[side] = false;
+          if (!duel.rematch.confirmed.some(Boolean)) delete duel.rematch;
+          changed = true;
+        }
+      } else {
+        if (duel.members.some(inPlay)) return reject('Já existe um duelo em andamento.', 409);
+        if (!duel.rematch || duel.rematch.expiresAt <= now) {
+          duel.rematch = { confirmed: [false, false], expiresAt: now + INVITE_LIFE };
+        }
+        if (!duel.rematch.confirmed[side]) {
+          duel.rematch.confirmed[side] = true;
+          changed = true;
+        }
+        if (duel.rematch.confirmed.every(Boolean)) {
+          if (Object.keys(state.duels).length >= 2000) return reject('A arena está temporariamente cheia.', 503);
+          const nextId = randomUUID();
+          state.duels[nextId] = makeDuel(nextId, duel.members);
+          duel.rematch.nextId = nextId;
+          clearInvites(duel.members);
+        }
+      }
+    }
   } else if (action === 'hero' || action === 'fire' || action === 'leave') {
     const id = getId();
     const duel = state.duels[id];
@@ -154,7 +192,7 @@ export function applyAction(state: State, body: Record<string, unknown>, cookie:
     found,
     invitations: Object.values(state.invites).filter((i) => i.from === current.code || i.to === current.code)
       .map((i) => ({ id: i.id, from: profilePublic(state.profiles[i.from], now), to: profilePublic(state.profiles[i.to], now) })),
-    duels: Object.values(state.duels).filter(mine).sort((a, b) => b.created - a.created).slice(0, 10)
+    duels: Object.values(state.duels).filter(mine).sort((a, b) => Number(a.winner !== null) - Number(b.winner !== null) || b.created - a.created).slice(0, 10)
       .map(({ members, created: _created, ...rest }) => ({ ...rest,
         players: [profilePublic(state.profiles[members[0]], now), profilePublic(state.profiles[members[1]], now)],
       })),

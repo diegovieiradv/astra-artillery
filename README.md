@@ -6,11 +6,13 @@ Jogo autoral de estratégia 2D por turnos, com visual cartoon e partidas no nave
 
 ## Como jogar
 
-- **Campanha:** 24 fases com adversários originais e 6 batalhas contra chefes, com dez heróis jogáveis. Cada arena da campanha tem três obstáculos interativos distintos, além do terreno.
+- **Campanha:** 24 fases com adversários originais e 6 batalhas contra chefes, com dez heróis jogáveis. As arenas mantêm os três obstáculos interativos; veja as marcas de cobertura frágil, cobertura resistente e superfície de ricochete. Os seis chefes revelam a área dos golpes especiais antes de atacar.
 - **Oficina e arsenal:** personalize seu herói e monte seu equipamento para as batalhas.
 - **Presets:** salve uma combinação de herói e projétil. Use **Equipar** e **Usar na campanha**; a seleção fica salva no navegador e não altera sua Oficina nem os duelos.
-- **Outros modos:** Desafio Diário, Torneio local, Missões, Treinamento e Sandbox.
-- **Duelo online (beta):** convide um amigo pelo código de seis dígitos do perfil. Após o aceite, cada jogador escolhe seu herói e disputa uma partida privada de 1 contra 1. O duelo precisa de internet e não altera as fases desbloqueadas da campanha.
+- **Projéteis e apoio:** na campanha, o Saltitante quica uma vez, o Explosivo se divide em três e o Perfurante passa por uma cobertura frágil. Escolha no mapa Escudo, Reparo ou Impulso, com uma carga por batalha.
+- **Objetivos opcionais:** confira os desafios e suas recompensas na ficha da fase. Vencer libera a etapa seguinte mesmo sem cumprir o desafio.
+- **Outros modos:** Desafio Diário, Torneio local, Missões, Sandbox e Treinamento, que inclui exercícios de cobertura, ricochete e reposicionamento.
+- **Duelo online (beta):** convide um amigo pelo código de seis dígitos do perfil. Após o aceite, cada jogador escolhe seu herói e disputa uma partida privada de 1 contra 1. Depois do resultado, os dois podem confirmar uma revanche e trocar de herói sem refazer o convite. O duelo precisa de internet e não altera as fases desbloqueadas da campanha.
 
 | Ação | Teclado | Toque |
 | --- | --- | --- |
@@ -18,6 +20,7 @@ Jogo autoral de estratégia 2D por turnos, com visual cartoon e partidas no nave
 | Mirar | `W` / `S` ou `↑` / `↓` | Setas verticais |
 | Carregar e disparar | Segure e solte `Espaço` | Segure e solte o botão de disparo |
 | Usar habilidade | `Shift` | Botão de habilidade |
+| Usar apoio na campanha | `T` | Botão de apoio |
 
 No celular, navegue pelos menus em pé ou deitado. Na arena da campanha e dos modos locais, use a tela deitada para liberar os controles.
 

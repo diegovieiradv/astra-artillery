@@ -372,6 +372,15 @@
   overflow-wrap: anywhere;
 }
 
+.challengeResult {
+  margin: 6px 0;
+  padding: 4px 8px;
+  border-inline-start: 3px solid #ab6644;
+  background: #f7ddb1;
+  color: #503047;
+  font-size: clamp(.72rem, 2vw, .87rem);
+}
+
 .actions {
   display: flex;
   justify-content: center;

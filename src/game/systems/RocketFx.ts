@@ -61,9 +61,10 @@ export class RocketFx {
     const dt = now - this.emittedAt;
     if (dt < 33 || (dt < 85 && distance < 20)) return;
     const swirl = Math.sin(now * .019 + this.phase * TAU);
+    const sweep = this.trailPalette?.spiral ? 13 : 4;
     this.pushPuff({
-      x: tx + Math.sin(bearing) * swirl * 4,
-      y: ty - Math.cos(bearing) * swirl * 4,
+      x: tx + Math.sin(bearing) * swirl * sweep,
+      y: ty - Math.cos(bearing) * swirl * sweep,
       born: now, size: 10 + scale * 3,
       driftX: -Math.cos(bearing) * 17 + swirl * 10,
       driftY: -13 - Math.sin(bearing) * 10,
@@ -121,6 +122,9 @@ export class RocketFx {
     g.fillStyle(puff.palette?.main ?? (puff.exhaust ? 0xc7c5d7 : 0xbf9ca0), opacity).fillEllipse(x, y, size * 1.98, size * 1.5);
     g.fillStyle(puff.palette?.light ?? 0xfff2dc, opacity * .82).fillEllipse(x - size * .24, y - size * .31, size * 1.32, size * 1.07);
     g.fillStyle(0x9c8fae, opacity * .66).fillCircle(x + size * .48, y + size * .05, size * .51);
+    if (puff.exhaust && puff.palette?.spiral && age < 280) {
+      this.star(g, x - size * .43, y - size * .42, size * .58, 4, .39, t * TAU, puff.palette.light, puff.palette.edge, opacity);
+    }
     if (puff.exhaust && age < 165) {
       g.fillStyle(0xffaa57, .72 * (1 - age / 165)).fillCircle(x + size * .14, y - 2, size * .29);
     }

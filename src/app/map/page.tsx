@@ -13,6 +13,8 @@ import WorldMapClient from './WorldMapClient';
 import { audioManager } from '@/utils/audio';
 import { enterBattleFullscreen } from '@/utils/fullscreen';
 import { campaignProjectile, readActiveCampaignPreset, type CampaignPreset } from '@/game/data/campaignPresets';
+import { CampaignTacticalPicker } from '@/components/game/CampaignTactical';
+import type { CampaignTactical } from '@/game/data/campaignTactical';
 import styles from './page.module.css';
 
 const characters = getAllCharacters();
@@ -25,6 +27,7 @@ export default function MapPage() {
   const [hydrated, setHydrated] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [storyLevel, setStoryLevel] = useState<LevelConfig | null>(null);
+  const [tactical, setTactical] = useState<CampaignTactical>();
   const [preset, setPreset] = useState<CampaignPreset>();
   const player = characters.find(({ id }) => id === (preset?.characterId ?? selectedCharacterId));
   const projectile = campaignProjectile(preset?.projectile);
@@ -53,10 +56,11 @@ export default function MapPage() {
       levelId: level.arenaId,
       difficulty: level.difficulty,
       campaignProjectile: projectile,
+      campaignTactical: tactical,
     });
     try {
       sessionStorage.setItem('astra-current-battle', JSON.stringify({
-        playerId: player.id, cpuId: cpu.id, levelId: level.arenaId, campaignProjectile: projectile,
+        playerId: player.id, cpuId: cpu.id, levelId: level.arenaId, campaignProjectile: projectile, campaignTactical: tactical,
       }));
     } catch { /* Local storage may be unavailable in private contexts. */ }
     // Ask during the phase/dialog button gesture. Offline full-page navigation
@@ -85,9 +89,12 @@ export default function MapPage() {
               <p className="astra-kicker">Astra Artillery · Etapa 02</p>
               <h1>Mapa de Astra</h1>
             </div>
-            <p className={styles.hero}>Herói: <strong>{player.name}</strong></p>
+            <div className={styles.preparation}>
+              <p className={styles.hero}>Herói: <strong>{player.name}</strong></p>
+              <CampaignTacticalPicker value={tactical} onChange={setTactical} />
+            </div>
           </header>
-          <WorldMapClient unlockedLevels={unlockedLevels} completedLevels={completedLevels} onStartBattle={selectLevel} reduceMotion={reduceMotion} />
+          <WorldMapClient unlockedLevels={unlockedLevels} completedLevels={completedLevels} onStartBattle={selectLevel} reduceMotion={reduceMotion} projectile={projectile} />
         </div>
       ) : <IllustratedLoading title="Abrindo o mapa" progress={0} />}
       {storyLevel && intro && player && (

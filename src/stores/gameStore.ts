@@ -1,4 +1,5 @@
 import { EMPTY_MISSION_BATTLES, countMissionVictory, deriveMissions, type MissionBattleStats } from '@/game/data/missionProgress';
+import { getCampaignChallenge, getChallengeForCosmetic } from '@/game/data/campaignChallenges';
 import type { BattleEndEvent } from '@/types/battle';
 import { dateSeed } from '@/utils/seeds';
 import { campaignVictory, getCampaignUpgradeBonuses, MAX_CAMPAIGN_UPGRADE, type CampaignUpgradeType } from '@/game/data/campaignRewards';
@@ -107,7 +108,7 @@ import {
 export interface GameState {
   selectedCharacterId: string | null;
   unlockedLevels: string[];
-  completedLevels: Record<string, { stars: number; bestTurns: number; bestDamage: number }>;
+  completedLevels: Record<string, { stars: number; bestTurns: number; bestDamage: number; challengeCompleted?: true }>;
   settings: {
     masterVolume?: number;
     musicVolume: number;
@@ -213,7 +214,7 @@ export interface GameState {
   unlockLevel: (levelId: string) => void;
   rewardedCampaignBattles?: string[];
   onlineDuelRewards?: Record<string, number>;
-  completeCampaignBattle: (levelId: string, data: { battleId: string; stars: number; turns: number; damage: number; damageTaken: number }) => number;
+  completeCampaignBattle: (levelId: string, data: { battleId: string; stars: number; turns: number; damage: number; damageTaken: number; challengePassed?: boolean }) => number;
   completeLevel: (levelId: string, data: { stars: number; turns: number; damage: number }) => void;
   updateSettings: (settings: Partial<GameState['settings']>) => void;
   setTutorialCompleted: (completed: boolean) => void;
@@ -383,15 +384,20 @@ export const useGameStore = create<GameState>()(
         const existing = state.completedLevels[levelId];
         const reward = campaignVictory(levelId, !existing);
         if (!reward) return 0;
+        const challenge = getCampaignChallenge(levelId);
+        const challengeCompleted = existing?.challengeCompleted === true || Boolean(data.challengePassed && challenge);
+        const cosmetic = challengeCompleted ? challenge?.cosmeticId : undefined;
         const unlocked = reward.nextLevelId ? [...new Set([...state.unlockedLevels, reward.nextLevelId])] : state.unlockedLevels;
         set({
           currency: state.currency + reward.credits,
           rewardedCampaignBattles: [...rewarded.slice(-127), data.battleId],
           unlockedLevels: unlocked,
+          ...(cosmetic && !state.ownedCosmetics.includes(cosmetic) ? { ownedCosmetics: [...state.ownedCosmetics, cosmetic] } : {}),
           completedLevels: { ...state.completedLevels, [levelId]: {
             stars: Math.max(existing?.stars ?? 0, data.stars),
             bestTurns: Math.min(existing?.bestTurns ?? data.turns, data.turns),
             bestDamage: Math.max(existing?.bestDamage ?? 0, data.damage),
+            ...(challengeCompleted ? { challengeCompleted: true as const } : {}),
           } },
           statistics: { ...state.statistics,
             totalWins: state.statistics.totalWins + 1,
@@ -412,7 +418,7 @@ export const useGameStore = create<GameState>()(
         return {
           completedLevels: {
             ...state.completedLevels,
-            [levelId]: { stars, bestTurns, bestDamage },
+            [levelId]: { ...existing, stars, bestTurns, bestDamage },
           },
         };
       }),
@@ -474,9 +480,11 @@ export const useGameStore = create<GameState>()(
       upgradeSpecial: () => buyUpgrade('special'),
 
       // Cosmetic actions
-      unlockCosmetic: (cosmeticId: string) => set((state) => ({
-        ownedCosmetics: [...new Set([...state.ownedCosmetics, cosmeticId])],
-      })),
+      unlockCosmetic: (cosmeticId: string) => set((state) => {
+        const challenge = getChallengeForCosmetic(cosmeticId);
+        if (challenge && !state.completedLevels[challenge.arenaId]?.challengeCompleted) return state;
+        return { ownedCosmetics: [...new Set([...state.ownedCosmetics, cosmeticId])] };
+      }),
       
       equipCosmetic: (slot: string, cosmeticId: string) => set((state) => {
         if (!state.ownedCosmetics.includes(cosmeticId)) return state;
@@ -2100,6 +2108,12 @@ resetCodexProgress: () => set({
       name: 'astra-artillery-save',
       storage: createJSONStorage(() => localStorage),
       version: 2,
+      merge: (persistedState, currentState) => {
+        const saved = persistedState && typeof persistedState === 'object'
+          ? persistedState as Partial<GameState> : {};
+        // Old/imported saves may omit recently added audio or accessibility preferences.
+        return { ...currentState, ...saved, settings: { ...currentState.settings, ...saved.settings } };
+      },
       migrate: (persistedState: unknown, version: number) => {
         if (version === 1) {
           // Migration from v1 to v2 handled by storage layer
@@ -2122,6 +2136,7 @@ interface BattleState {
   cpuCharacter: Character | null;
   levelId: string | null;
   campaignProjectile: import('@/game/data/campaignPresets').CampaignProjectile;
+  campaignTactical?: import('@/game/data/campaignTactical').CampaignTactical;
   difficulty: 'easy' | 'normal' | 'hard';
   battleResult: 'playing' | 'player_win' | 'cpu_win' | 'draw' | null;
   turnsPlayed: number;
@@ -2129,7 +2144,7 @@ interface BattleState {
   cpuDamageDealt: number;
   weather: 'clear' | 'windy' | 'rain' | 'storm' | 'fog' | 'sandstorm' | 'snow';
   
-  setBattleConfig: (config: { playerCharacter: Character; cpuCharacter: Character; levelId: string; campaignProjectile?: BattleState['campaignProjectile']; difficulty: 'easy' | 'normal' | 'hard' }) => void;
+  setBattleConfig: (config: { playerCharacter: Character; cpuCharacter: Character; levelId: string; campaignProjectile?: BattleState['campaignProjectile']; campaignTactical?: BattleState['campaignTactical']; difficulty: 'easy' | 'normal' | 'hard' }) => void;
   setWeather: (weather: BattleState['weather']) => void;
   recordDamage: (isPlayer: boolean, damage: number) => void;
   incrementTurns: () => void;
@@ -2149,7 +2164,7 @@ export const useBattleStore = create<BattleState>((set) => ({
   cpuDamageDealt: 0,
   weather: 'clear',
   
-  setBattleConfig: (config) => set({ ...config, campaignProjectile: config.campaignProjectile ?? 'normal' }),
+  setBattleConfig: (config) => set({ ...config, campaignProjectile: config.campaignProjectile ?? 'normal', campaignTactical: config.campaignTactical }),
   
   setWeather: (weather) => set({ weather }),
   
@@ -2168,6 +2183,7 @@ export const useBattleStore = create<BattleState>((set) => ({
     levelId: null,
     difficulty: 'normal',
     campaignProjectile: 'normal',
+    campaignTactical: undefined,
     battleResult: 'playing',
     turnsPlayed: 0,
     playerDamageDealt: 0,

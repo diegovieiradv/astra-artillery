@@ -1,4 +1,4 @@
-import { guidedScenario, GUIDED_TRAINING } from './guidedTraining';
+import { guidedLessonHit, guidedScenario, GUIDED_TRAINING } from './guidedTraining';
 import { CHARACTERS } from '@/game/characters/registry';
 import { LEVELS } from '@/game/data/levels';
 import { getTrainingMode, type TrainingModeConfig } from '@/game/data/trainingMode';
@@ -25,11 +25,16 @@ export interface ModeRules {
   training?: TrainingModeConfig;
 }
 export interface ModeShot {
+  bounced?: boolean;
+  ricochetHit?: boolean;
+  pierced?: boolean;
+  split?: boolean;
   projectile: ProjectileTypeId;
   wind: number;
   range: number;
   hit: boolean;
   precise: boolean;
+  repositioned?: boolean;
 }
 
 export function dailyFor(date: string): DailyChallenge | undefined {
@@ -146,7 +151,7 @@ export function saveTournament(run: TournamentRun) {
 
 export function trainingTarget(config: TrainingModeConfig, shots: ModeShot[]) {
   const hits = shots.filter(shot => shot.hit);
-  if (config.guided) return hits.length >= GUIDED_TRAINING[config.guided].hits;
+  if (config.guided) return hits.filter(shot => guidedLessonHit(config.guided!, shot)).length >= GUIDED_TRAINING[config.guided].hits;
   const safeWind = hits.filter(shot => Math.abs(shot.wind) < 0.01).length;
   const windHits = hits.length - safeWind;
   const value = {
@@ -162,7 +167,7 @@ export function trainingTarget(config: TrainingModeConfig, shots: ModeShot[]) {
 
 export function trainingScenario(config: TrainingModeConfig, shots: ModeShot[], tick: number) {
   const hits = shots.filter(shot => shot.hit);
-  if (config.guided) return { ...guidedScenario(config.guided, hits.length), projectile: 'normal' as const };
+  if (config.guided) return { ...guidedScenario(config.guided, hits.length), projectile: config.guided === 'ricochet' ? 'bounce_shot' as const : 'normal' as const };
   let wind = 0;
   let projectile: ProjectileTypeId = 'normal';
   let distance = 550;
