@@ -1,10 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { onlineRequest } from '@/components/game/OnlineProfile';
 import { ProfileEmblem } from '@/components/game/ProfileEmblem';
-import { DEFAULT_PROFILE_EMBLEM, PROFILE_EMBLEMS, type ProfileEmblemId } from '@/game/online/emblems';
+import { DEFAULT_PROFILE_EMBLEM } from '@/game/online/emblems';
+import { PlayerIdentityForm } from '@/components/game/PlayerIdentityForm';
+import { readPlayerIdentity, savePlayerIdentity, type PlayerIdentity } from '@/game/online/playerIdentity';
+import { usePlayerIdentity } from '@/hooks/usePlayerIdentity';
 import { BATTLE_HERO_IDS, battleArtPath } from '@/game/characters/battleArt';
 import { getCharacter } from '@/game/characters/registry';
 import { LEVELS } from '@/game/data/levels';
@@ -42,8 +45,9 @@ export default function OnlinePage() {
   const [view, setView] = useState<OnlineView>();
   const [found, setFound] = useState<Profile | null | undefined>();
   const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [emblem, setEmblem] = useState<ProfileEmblemId>(DEFAULT_PROFILE_EMBLEM);
+  const identity = usePlayerIdentity();
+  const [lobbyTab, setLobbyTab] = useState<'search' | 'invitations' | 'history'>('search');
+  const [lobbyIndex, setLobbyIndex] = useState(0);
   const [editingName, setEditingName] = useState(false);
   const [error, setError] = useState('');
   const [connectionError, setConnectionError] = useState('');
@@ -57,6 +61,7 @@ export default function OnlinePage() {
   const [clock, setClock] = useState(Date.now());
   const [reward, setReward] = useState<number>();
   const pending = useRef(false);
+  const triedLink = useRef(false);
   const generation = useRef(0);
   const reduceMotion = useGameStore((state) => state.settings.reduceMotion);
   const me = view?.me;
@@ -149,66 +154,114 @@ export default function OnlinePage() {
     } finally { pending.current = false; setBusy(false); }
   }
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (await act('save', { name, emblem })) setEditingName(false);
+  async function save(profile: PlayerIdentity) {
+    if (await act('save', { name: profile.name, emblem: profile.emblem })) setEditingName(false);
+  }
+
+  useEffect(() => {
+    if (!me) return;
+    const stored = readPlayerIdentity();
+    if (stored?.name !== me.name || stored.emblem !== (me.emblem ?? DEFAULT_PROFILE_EMBLEM)) savePlayerIdentity(me);
+  }, [me?.name, me?.emblem]);
+
+  useEffect(() => {
+    if (!view || me || !identity || triedLink.current) return;
+    triedLink.current = true;
+    // Use the same profile without a second form. In supporting browsers serialize
+    // first-time registration across tabs, rechecking the shared session first.
+    const link = async () => {
+      if (pending.current) return;
+      pending.current = true;
+      generation.current += 1;
+      setBusy(true);
+      setError('');
+      try {
+        const fresh = await onlineRequest('snapshot');
+        setView(fresh.me ? fresh : await onlineRequest('save', { ...identity }));
+      } catch (err) { setError((err as Error).message); }
+      finally { pending.current = false; setBusy(false); }
+    };
+    if (navigator.locks) void navigator.locks.request('astra-player-registration', link);
+    else void link();
+  }, [view, me, identity]);
+
+  function selectLobby(tab: typeof lobbyTab) {
+    setLobbyTab(tab);
+    setLobbyIndex(0);
   }
 
   function pickMatch(id: string) {
     setReward(undefined); setConfirmExit(false); setMatchId(id);
   }
 
-  return <main className={styles.page} data-reduce-motion={reduceMotion}>
+  const incomingId = view?.invitations.find((invitation) => invitation.to.code === me?.code)?.id;
+  useEffect(() => {
+    if (incomingId) {
+      setLobbyTab('invitations');
+      setLobbyIndex(view?.invitations.findIndex((invitation) => invitation.id === incomingId) ?? 0);
+    }
+  }, [incomingId]);
+
+  const invitations = view?.invitations ?? [];
+  const duels = view?.duels ?? [];
+  const slotItems = lobbyTab === 'invitations' ? invitations : duels;
+  const slotIndex = Math.min(lobbyIndex, Math.max(0, slotItems.length - 1));
+  const invitation = invitations[slotIndex];
+  const previous = duels[slotIndex];
+  const lobbyMode = !match || editingName;
+  const isSetup = Boolean(view && identity !== undefined && (!me || editingName));
+
+  return <main className={`${styles.page} ${lobbyMode ? styles.compact : ''}`} data-reduce-motion={reduceMotion}>
     <header className={styles.title}><Link href="/">← Início</Link><h1>Duelo online</h1>
       <p>Convide um amigo pelo código e jogue em turnos, pela internet.</p></header>
-    {error && <p className={styles.error} role="alert">{error}</p>}
+    {error && !isSetup && <p className={styles.error} role="alert">{error}</p>}
     {connectionError && <p className={styles.error} role="alert">{connectionError}</p>}
-    {!view && !connectionError && <p role="status">Conectando à arena…</p>}
-    {view && (!me || editingName) && <form className={styles.panel} onSubmit={save}>
-      <h2>{me ? 'Editar perfil' : 'Seu perfil de jogador'}</h2>
-      <label htmlFor="duel-name">Nome de jogador</label>
-      <input id="duel-name" autoComplete="nickname" minLength={2} maxLength={22} required value={name} onChange={(e) => setName(e.target.value)} />
-      <fieldset className={styles.emblems}>
-        <legend>Emblema do perfil</legend>
-        {PROFILE_EMBLEMS.map((item) => <label key={item.id} title={item.name}>
-          <input type="radio" name="emblem" value={item.id} checked={emblem === item.id}
-            onChange={() => setEmblem(item.id)} />
-          <ProfileEmblem id={item.id} size={42} /><span>{item.name}</span>
-        </label>)}
-      </fieldset>
-      <div className={styles.actions}><button disabled={busy} type="submit">Salvar perfil</button>
-        {me && <button type="button" onClick={() => setEditingName(false)}>Cancelar</button>}</div>
-      <p>Seu código permanece no mesmo navegador enquanto os dados do site forem mantidos.</p>
-    </form>}
-    {me && !editingName && <section className={styles.panel} aria-label="Seu perfil online">
+    {(!view || identity === undefined) && !connectionError && <p role="status">Conectando à arena…</p>}
+    {isSetup && (identity && !me ?
+      <section className={styles.panel} aria-label="Ativar perfil no duelo">
+        <p role="status">{error || 'Conectando seu perfil ao duelo…'}</p>
+        {error && <button type="button" disabled={busy} onClick={() => void save(identity)}>Tentar de novo</button>}
+      </section> :
+      <PlayerIdentityForm initial={me ? { name: me.name, emblem: me.emblem ?? DEFAULT_PROFILE_EMBLEM } : undefined}
+        busy={busy} error={error} onSave={save} onCancel={me ? () => { setError(''); setEditingName(false); } : undefined} />)}
+    {me && !editingName && !match && <section className={styles.panel} aria-label="Seu perfil online">
       <Player player={me} />
-      <div className={styles.actions}><button type="button" onClick={() => { setName(me.name); setEmblem(me.emblem ?? DEFAULT_PROFILE_EMBLEM); setEditingName(true); }}>Editar perfil</button>
+      <div className={styles.actions}><button type="button" onClick={() => { setError(''); setEditingName(true); }}>Editar perfil</button>
         <button type="button" onClick={() => { void navigator.clipboard?.writeText(me.code).then(() => setCopy('Código copiado.')).catch(() => setCopy('Selecione o código para copiá-lo.')); }}>Copiar código</button>
         <span role="status">{copy}</span></div>
     </section>}
 
-    {me && !match && <section className={styles.panel} aria-label="Convites">
-      <form className={styles.search} onSubmit={(e) => { e.preventDefault(); void act('lookup', { code }); }}>
-        <label htmlFor="friend-code">Código do amigo</label>
-        <div className={styles.actions}><input id="friend-code" inputMode="numeric" required pattern="[0-9]{6}" maxLength={6}
-          value={code} onChange={(e) => { setCode(e.target.value.replace(/[^0-9]/g, '')); setFound(undefined); }} />
-          <button disabled={busy || code.length !== 6}>Buscar</button></div>
-      </form>
-      {found === null && <p>Nenhum jogador encontrado.</p>}
-      {found && <div className={styles.actions}><Player player={found} />
-        <button disabled={busy} onClick={() => void act('invite', { code: found.code })}>Convidar</button></div>}
-      {view?.invitations.map((i) => <div className={styles.invite} key={i.id}>
-        {i.to.code === me.code ? <><Player player={i.from} />
-          <button disabled={busy} onClick={() => void act('accept', { id: i.id })}>Aceitar convite</button>
-          <button disabled={busy} onClick={() => void act('decline', { id: i.id })}>Recusar</button></>
-          : <span>Convite enviado para {i.to.name}. Aguardando resposta.</span>}
-      </div>)}
-      {view?.duels.filter(duel => duel.rematch && !duel.rematch.nextId && duel.rematch.confirmed.some(Boolean)).map(duel =>
-        <button key={duel.id} type="button" onClick={() => pickMatch(duel.id)}>Ver pedido de revanche de {duel.players.find(p => p.code !== me.code)?.name}</button>)}
-      {!!view?.duels.length && <details><summary>Partidas anteriores</summary>
-        {view.duels.map((duel) => <button key={duel.id} type="button" onClick={() => pickMatch(duel.id)}>
-          Ver resultado contra {duel.players.find((p) => p.code !== me.code)?.name}
-        </button>)}</details>}
+    {me && !match && !editingName && <section className={styles.panel} aria-label="Convites">
+      <nav className={styles.lobbyTabs} aria-label="Seções da sala">
+        <button type="button" aria-pressed={lobbyTab === 'search'} onClick={() => selectLobby('search')}>Buscar amigo</button>
+        <button type="button" aria-pressed={lobbyTab === 'invitations'} onClick={() => selectLobby('invitations')}>Convites{invitations.length > 0 ? ` (${invitations.length})` : ''}</button>
+        <button type="button" aria-pressed={lobbyTab === 'history'} onClick={() => selectLobby('history')}>Partidas anteriores</button>
+      </nav>
+      {lobbyTab === 'search' && <>
+        <form className={styles.search} onSubmit={(e) => { e.preventDefault(); void act('lookup', { code }); }}>
+          <label htmlFor="friend-code">Código do amigo</label>
+          <div className={styles.searchRow}><input id="friend-code" inputMode="numeric" required pattern="[0-9]{6}" maxLength={6}
+            value={code} onChange={(e) => { setCode(e.target.value.replace(/[^0-9]/g, '')); setFound(undefined); }} />
+            <button disabled={busy || code.length !== 6}>Buscar</button></div>
+        </form>
+        {found === null && <p>Nenhum jogador encontrado.</p>}
+        {found && <div className={styles.actions}><Player player={found} />
+          <button disabled={busy} onClick={() => { void act('invite', { code: found.code }).then(ok => { if (ok) selectLobby('invitations'); }); }}>Convidar</button></div>}
+      </>}
+      {lobbyTab === 'invitations' && (invitation ? <div className={styles.invite} key={invitation.id}>
+        {invitation.to.code === me.code ? <><Player player={invitation.from} />
+          <button disabled={busy} onClick={() => void act('accept', { id: invitation.id })}>Aceitar convite</button>
+          <button disabled={busy} onClick={() => void act('decline', { id: invitation.id })}>Recusar</button></>
+          : <span>Convite enviado para {invitation.to.name}. Aguardando resposta.</span>}
+      </div> : <p>Nenhum convite no momento.</p>)}
+      {lobbyTab === 'history' && (previous ? <button type="button" onClick={() => pickMatch(previous.id)}>
+        {previous.rematch && !previous.rematch.nextId && previous.rematch.confirmed.some(Boolean) ? 'Ver pedido de revanche de' : 'Ver resultado contra'} {previous.players.find((p) => p.code !== me.code)?.name}
+      </button> : <p>Nenhuma partida ainda.</p>)}
+      {lobbyTab !== 'search' && slotItems.length > 1 && <div className={styles.pagination}>
+        <button type="button" disabled={slotIndex === 0} onClick={() => setLobbyIndex(slotIndex - 1)} aria-label="Anterior">‹</button>
+        <span>{slotIndex + 1} / {slotItems.length}</span>
+        <button type="button" disabled={slotIndex + 1 === slotItems.length} onClick={() => setLobbyIndex(slotIndex + 1)} aria-label="Próximo">›</button>
+      </div>}
     </section>}
     {me && match && <section className={styles.panel} aria-label="Duelo privado">
       <div className={styles.score}>{match.players.map((player, i) => <div key={player.code}>

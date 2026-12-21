@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { warmSelectionArt } from './characters/selectionAssets';
 import { IllustratedLoading } from '@/components/loading/IllustratedLoading';
-import { OnlineProfile } from '@/components/game/OnlineProfile';
+import { OnlineProfile, onlineRequest } from '@/components/game/OnlineProfile';
+import { PlayerIdentityForm } from '@/components/game/PlayerIdentityForm';
+import { readPlayerIdentity, savePlayerIdentity } from '@/game/online/playerIdentity';
+import { usePlayerIdentity } from '@/hooks/usePlayerIdentity';
 import { InstallAstra } from '@/components/ui/InstallAstra';
 import { useGameStore } from '@/stores/gameStore';
 import { audioManager } from '@/utils/audio';
@@ -41,6 +44,19 @@ export default function HomePage() {
   const [failed, setFailed] = useState(false);
   const [progress, setProgress] = useState(0);
   const { t } = useI18n();
+  const identity = usePlayerIdentity();
+  const [legacyChecked, setLegacyChecked] = useState(false);
+  useEffect(() => {
+    if (identity !== null || legacyChecked) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => { controller.abort(); setLegacyChecked(true); }, 1500);
+    void onlineRequest('identity', {}, controller.signal).then(({ me }) => {
+      if (!controller.signal.aborted && me && !readPlayerIdentity()) savePlayerIdentity(me);
+    }).catch(() => {}).finally(() => {
+      if (!controller.signal.aborted) setLegacyChecked(true);
+    });
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [identity, legacyChecked]);
 
   // Memoize particles to avoid re-renders
   const particles = useMemo(() => PARTICLE_POSITIONS, []);
@@ -55,7 +71,7 @@ export default function HomePage() {
   async function startGame(event?: MouseEvent<HTMLAnchorElement>) {
     if (event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey) return;
     event?.preventDefault();
-    if (inProgress.current) return;
+    if (!identity || inProgress.current) return;
     inProgress.current = true;
     void audioManager.play('sfx_ui_click', 'ui', { volume: 0.6 }).catch(() => {});
     const current = ++attempt.current;
@@ -101,7 +117,7 @@ export default function HomePage() {
         <div className={styles.coverImage} />
         <main className={styles.main}>
         <h1 className="sr-only">Astra Artillery</h1>
-        <Link
+        {identity && <><Link
           href="/characters"
           className={styles.btnPlay}
           onClick={startGame}
@@ -109,11 +125,15 @@ export default function HomePage() {
         >
           {t('common.play').toUpperCase()}
         </Link>
-        <div className={styles.onlineProfile}><OnlineProfile /></div>
+        <div className={styles.onlineProfile}><OnlineProfile /></div></>}
         </main>
       </div>
 
-      {!loading && <InstallAstra />}
+      {identity === null && legacyChecked && <div className={styles.firstAccess}>
+        <span className={styles.wordmark} aria-hidden="true">ASTRA ARTILLERY</span>
+        <PlayerIdentityForm onSave={savePlayerIdentity} />
+      </div>}
+      {!loading && identity && <InstallAstra />}
 
       {loading && (
         <IllustratedLoading

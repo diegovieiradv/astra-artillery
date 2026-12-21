@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test } from './known-pilot';
+import { expect } from '@playwright/test';
 
 test('intro on the campaign path can be read, skipped and does not repeat', async ({ page }) => {
   test.setTimeout(120000);

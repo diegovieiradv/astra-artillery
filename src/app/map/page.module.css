@@ -32,3 +32,6 @@
   .header { padding-inline-start: 46px; }
   .preparation { flex-direction: column; align-items: flex-end; gap: 2px; font-size: .69rem; }
 }
+
+.pilot { display: inline-flex; align-items: center; gap: 3px; max-width: min(26vw, 14rem); color: #ffdc9a; font-size: .7rem; }
+.pilot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

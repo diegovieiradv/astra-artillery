@@ -1,3 +1,4 @@
+import { useCanvasBrowser } from './canvas-browser';
 import { expect, test, type Page } from '@playwright/test';
 
 test.use({
@@ -5,6 +6,7 @@ test.use({
 });
 
 async function start(page: Page, item: 'Impulso' | 'Reparo' | 'Escudo', touch = false) {
+  await useCanvasBrowser(page);
   await page.addInitScript(() => {
     if (!localStorage.getItem('astra-artillery-save')) {
       localStorage.setItem('astra-artillery-save', JSON.stringify({
@@ -12,11 +14,6 @@ async function start(page: Page, item: 'Impulso' | 'Reparo' | 'Escudo', touch = 
       }));
     }
     HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error('Windowed test'));
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [] });
-    const get = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function(this: HTMLCanvasElement, key: string, ...args: unknown[]) {
-      return /webgl/i.test(key) ? null : Reflect.apply(get, this, [key,...args]);
-    } as typeof get;
   });
   await page.goto('/map');
   const action = (item: ReturnType<Page['getByRole']>) => touch ? item.tap() : item.click();

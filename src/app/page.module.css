@@ -57,7 +57,7 @@
   z-index: 10;
 }
 
-.onlineProfile { margin-top: .75rem; text-align: center; width: max-content; max-width: 80vw; font-size: clamp(.73rem, 2.5vw, .92rem); font-weight: 850; }
+.onlineProfile { position: absolute; top: calc(100% + clamp(5px, 1.4dvh, 11px)); text-align: center; width: max-content; max-width: 80vw; font-size: clamp(.73rem, 2.5vw, .92rem); font-weight: 850; }
 .onlineProfile a { display: inline-block; border-radius: .5rem; background: #251024eb; padding: .3rem .65rem; color: #ffe6ad; }
 
 .btnPlay {
@@ -104,4 +104,17 @@
 @media (prefers-reduced-motion: reduce) {
   .coverImage, .particle { animation: none; }
   .btnPlay { transition: none; }
+}
+
+.firstAccess {
+  position: absolute; z-index: 11; inset: 0;
+  display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 13px);
+  padding: max(7px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(15px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: linear-gradient(100deg, #25162645, #2516268a);
+}
+.wordmark {
+  font: 900 clamp(1.3rem, min(5.4vw, 6.4dvh), 3rem)/1 Georgia, serif;
+  color: #ffe9a3; text-shadow: 0 2px #aa5845, 0 4px #391f35;
+  letter-spacing: .06em;
 }

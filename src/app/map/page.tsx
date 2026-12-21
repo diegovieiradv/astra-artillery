@@ -15,12 +15,15 @@ import { enterBattleFullscreen } from '@/utils/fullscreen';
 import { campaignProjectile, readActiveCampaignPreset, type CampaignPreset } from '@/game/data/campaignPresets';
 import { CampaignTacticalPicker } from '@/components/game/CampaignTactical';
 import type { CampaignTactical } from '@/game/data/campaignTactical';
+import { ProfileEmblem } from '@/components/game/ProfileEmblem';
+import { usePlayerIdentity } from '@/hooks/usePlayerIdentity';
 import styles from './page.module.css';
 
 const characters = getAllCharacters();
 
 export default function MapPage() {
   const router = useRouter();
+  const identity = usePlayerIdentity();
   const { unlockedLevels, completedLevels, selectedCharacterId } = useGameStore();
   const reduceMotion = useGameStore((state) => state.settings.reduceMotion);
   const setBattleConfig = useBattleStore((state) => state.setBattleConfig);
@@ -87,6 +90,9 @@ export default function MapPage() {
             <Link href="/characters" className="astra-button astra-button-light">← Heróis</Link>
             <div>
               <p className="astra-kicker">Astra Artillery · Etapa 02</p>
+              {identity && <span className={styles.pilot} aria-label="Perfil da campanha">
+                <ProfileEmblem id={identity.emblem} size={19} /><span>{identity.name}</span>
+              </span>}
               <h1>Mapa de Astra</h1>
             </div>
             <div className={styles.preparation}>

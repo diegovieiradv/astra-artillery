@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { useCanvasBrowser } from './canvas-browser';
 import { calculateTrajectory, getProjectilePhysicsConfig } from '../src/game/physics/Ballistics';
 import { COMBAT_CONFIG, PHYSICS_CONFIG, TURN_CONFIG } from '../src/game/config/game';
 import type { BattleConfig, ShotParams, TrajectoryPoint, ProjectileTypeId } from '../src/types/battle';
@@ -24,6 +25,7 @@ async function loadStage(page: Page, hero: string, projectile: string) {
 
 test('preset legado equipa campanha de verdade, sobrevive ao reload e dá lugar ao herói manual', async ({ page }) => {
   test.setTimeout(145_000);
+  await useCanvasBrowser(page);
   await page.addInitScript(() => {
     if (!localStorage.getItem('astra-artillery-loadouts')) localStorage.setItem('astra-artillery-loadouts', JSON.stringify([
       { id:'legacy', name:'Legado', characterId:'luna', projectile:'piercing', equipment:['reserved'], createdAt:'2026-01-01' },
@@ -32,11 +34,7 @@ test('preset legado equipa campanha de verdade, sobrevive ao reload e dá lugar 
       version:2, state:{ selectedCharacterId:'kai', unlockedLevels:['arena_1'] },
     }));
     HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error('Windowed test'));
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [] });
-    const get = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function(this: HTMLCanvasElement, key: string, ...args: unknown[]) {
-      return /webgl/i.test(key) ? null : Reflect.apply(get,this,[key,...args]);
-    } as typeof get;
+
   });
   await page.goto('/loadouts');
   await expect(page.getByText('Perfurante', { exact: true }).last()).toBeVisible();

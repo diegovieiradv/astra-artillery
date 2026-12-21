@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ProfileEmblem } from './ProfileEmblem';
 import { useEffect, useState } from 'react';
+import { usePlayerIdentity } from '@/hooks/usePlayerIdentity';
 import type { OnlineView, Profile } from '@/game/online/duel';
 
 export async function onlineRequest(action: string, data: Record<string, unknown> = {}, signal?: AbortSignal): Promise<OnlineView> {
@@ -16,11 +17,14 @@ export async function onlineRequest(action: string, data: Record<string, unknown
 }
 
 export function OnlineProfile() {
+  const identity = usePlayerIdentity();
   const [profile, setProfile] = useState<Profile | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     void onlineRequest('identity', {}, controller.signal).then(({ me }) => setProfile(me)).catch(() => {});
     return () => controller.abort();
   }, []);
-  return <Link href="/online">{profile && <><ProfileEmblem id={profile.emblem} size={28} />{' '}</>}{profile ? `${profile.name} · #${profile.code}` : 'Definir perfil online'}</Link>;
+  const visual = identity ?? profile;
+  return <Link href="/online">{visual && <><ProfileEmblem id={visual.emblem} size={28} />{' '}</>}
+    {visual ? <>{visual.name}{profile ? ' · #' + profile.code : ' · Duelo online'}</> : 'Duelo online'}</Link>;
 }

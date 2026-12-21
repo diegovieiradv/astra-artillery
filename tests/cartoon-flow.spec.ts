@@ -1,4 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test } from './known-pilot';
+import { expect, type Page } from '@playwright/test';
+
+test.use({ serviceWorkers: 'block' });
 
 const expectReady = expect.configure({ timeout: 25000 });
 
@@ -81,6 +84,7 @@ test('Carregamento no tablet exibe o progresso e abre a seleção', async ({ pag
 
 test('Jogar fica entre o slogan e a faixa de heróis em todos os formatos', async ({ page }) => {
   await page.goto('/');
+  await expectReady(page.getByRole('link', { name: 'Jogar' })).toBeVisible();
   for (const [width, height] of [[1366, 900], [820, 1180], [412, 846], [320, 720], [844, 390]]) {
     await page.setViewportSize({ width, height });
     const cover = await page.locator('[data-cover-frame]').boundingBox();

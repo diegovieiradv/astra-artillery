@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CampaignEmblems } from '@/components/game/CampaignEmblems';
+import { usePlayerIdentity } from '@/hooks/usePlayerIdentity';
 import { OnlineProfile } from '@/components/game/OnlineProfile';
 import { motion } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
@@ -18,6 +19,7 @@ import styles from './page.module.css';
 type ProfileTab = 'stats' | 'rankings' | 'history' | 'medals';
 
 export default function ProfilePage() {
+  const identity = usePlayerIdentity();
   const {
     playerXp,
     playerLevel,
@@ -164,7 +166,7 @@ export default function ProfilePage() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.1 }}
               >
-                COMANDANTE
+                {identity?.name ?? 'COMANDANTE'}
               </motion.h2>
               <motion.p 
                 className={styles.favoriteCharacter}

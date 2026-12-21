@@ -65,7 +65,7 @@ export function PageTransition({
 export function LayoutTransition({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   // The game routes must have a single live tree, especially when the Phaser canvas mounts.
-  if (['/', '/characters', '/map', '/game'].includes(pathname)) return <>{children}</>;
+  if (['/', '/characters', '/map', '/game', '/online'].includes(pathname)) return <>{children}</>;
 
   return (
     <AnimatePresence mode="popLayout">

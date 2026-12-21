@@ -9,7 +9,7 @@ export function arenaMusicUrl(venue: string | null): string | null {
   if (!venue || (venue !== 'menu' && !/^(arena_([1-9]|1[0-9]|2[0-4])|boss_[1-6])$/.test(venue))) {
     return null;
   }
-  return `/audio/music/${venue}.mp3`;
+  return `/audio/music/${venue}.mp3?music=2`;
 }
 
 export function useArenaMusic(venue: string | null, settings: AudioSettings): void {
@@ -24,7 +24,7 @@ export function useArenaMusic(venue: string | null, settings: AudioSettings): vo
     const url = arenaMusicUrl(venue);
     if (!url || !musicEnabled) return;
     void audioManager.play(`venue_music_${venue}`, 'music', {
-      url, loop: true, volume: venue === 'menu' ? 0.33 : 0.37, fadeMs: 420,
+      url, loop: true, volume: venue === 'menu' ? 0.42 : 0.37, fadeMs: 420,
     }).catch(() => {
       // Sound should never block startup or a transition if unavailable.
     });

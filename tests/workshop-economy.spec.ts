@@ -1,3 +1,4 @@
+import { useCanvasBrowser } from './canvas-browser';
 import { expect, test } from '@playwright/test';
 
 const sizes = [
@@ -57,16 +58,12 @@ for (const [label, width, height] of sizes) {
 }
 
 test('a armadura da Oficina aumenta a vida na arena da campanha', async ({ page }) => {
+  await useCanvasBrowser(page);
   await page.addInitScript(() => {
     if (!localStorage.getItem('astra-artillery-save')) {
       localStorage.setItem('astra-artillery-save', JSON.stringify({ version: 2, state: { currency: 100 } }));
     }
     sessionStorage.setItem('astra-current-battle', JSON.stringify({ levelId: 'arena_1', playerId: 'kai', cpuId: 'luna' }));
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [] });
-    const get = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, name: string, ...args: unknown[]) {
-      return /webgl/i.test(name) ? null : Reflect.apply(get, this, [name, ...args]);
-    } as typeof HTMLCanvasElement.prototype.getContext;
   });
   const health = page.getByRole('progressbar', { name: /Sua vida: Kai/i });
   await page.goto('/game');

@@ -1,4 +1,6 @@
-import { test, expect, Page } from '@playwright/test';
+import { test } from './known-pilot';
+import { useCanvasBrowser } from './canvas-browser';
+import { expect, Page } from '@playwright/test';
 
 async function removeOverlays(page: Page) {
   await page.evaluate(() => {
@@ -81,9 +83,7 @@ test.describe('Oficina (Workshop)', () => {
   test('Voltar do workshop navega para home', async ({ page }) => {
     await page.goto('/workshop', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h1:has-text("OFICINA")')).toBeVisible({ timeout: 30000 });
-    await removeOverlays(page);
-    await forceClick(page, '[aria-label="Voltar"]');
-    await page.waitForURL('/', { timeout: 5000 }).catch(() => page.goto('/'));
+    await page.getByRole('link', { name: 'Voltar', exact: true }).click();
     await expect(page).toHaveURL('/', { timeout: 10000 });
   });
 });
@@ -117,6 +117,7 @@ test.describe('Golden Path - Mapa → Fase → Recompensa', () => {
   });
 
   test('Recupera o herói salvo ao recarregar o mapa e abre a fase', async ({ page }) => {
+    await useCanvasBrowser(page);
     await page.goto('/map');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Mapa de Astra' })).toBeVisible();

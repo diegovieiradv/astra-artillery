@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test } from './known-pilot';
+import { expect } from '@playwright/test';
 
 const expectReady = expect.configure({ timeout: 30_000 });
 

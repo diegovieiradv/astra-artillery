@@ -16,7 +16,7 @@ describe("arena music", () => {
 
   it("maps every campaign stage and the menu to different safe local tracks", () => {
     expect(new Set([...LEVELS.map(level => arenaMusicUrl(level.arenaId)), arenaMusicUrl("menu")]).size).toBe(31);
-    expect(arenaMusicUrl("boss_6")).toBe("/audio/music/boss_6.mp3");
+    expect(arenaMusicUrl("boss_6")).toBe("/audio/music/boss_6.mp3?music=2");
     expect(arenaMusicUrl("arena_25")).toBeNull();
     expect(arenaMusicUrl("../menu")).toBeNull();
   });
@@ -31,10 +31,10 @@ describe("arena music", () => {
       act(() => root.render(createElement(Test, { venue, volume, enabled })));
     };
     render('menu', .5, true);
-    expect(play).toHaveBeenLastCalledWith("venue_music_menu", "music", expect.objectContaining({ loop: true, url: "/audio/music/menu.mp3" }));
+    expect(play).toHaveBeenLastCalledWith("venue_music_menu", "music", expect.objectContaining({ loop: true, url: "/audio/music/menu.mp3?music=2" }));
     render("arena_3", .5, true);
     expect(stopMusic).toHaveBeenCalledTimes(1);
-    expect(play).toHaveBeenLastCalledWith("venue_music_arena_3", "music", expect.objectContaining({ loop: true, url: "/audio/music/arena_3.mp3" }));
+    expect(play).toHaveBeenLastCalledWith("venue_music_arena_3", "music", expect.objectContaining({ loop: true, url: "/audio/music/arena_3.mp3?music=2" }));
     render("arena_3", .3, true);
     expect(play).toHaveBeenCalledTimes(2);
     expect(configure).toHaveBeenLastCalledWith(expect.objectContaining({ musicVolume: .3 }));

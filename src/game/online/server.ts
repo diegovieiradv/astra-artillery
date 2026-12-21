@@ -1,3 +1,4 @@
+import { isPlayerName, normalizePlayerName, PLAYER_NAME_ERROR } from './playerIdentity';
 import { DEFAULT_PROFILE_EMBLEM, isProfileEmblem, type ProfileEmblemId } from './emblems';
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import {
@@ -41,8 +42,8 @@ export function applyAction(state: State, body: Record<string, unknown>, cookie:
   let found: Profile | null | undefined;
   if (action === 'save') {
     if (typeof body.name !== 'string') reject('Informe seu nome de jogador.');
-    const name = (body.name as string).trim().normalize('NFC');
-    if (!/^[\p{L}\p{N} _.\-]{2,22}$/u.test(name)) reject('Use de 2 a 22 letras, números ou espaços.');
+    const name = normalizePlayerName(body.name as string);
+    if (!isPlayerName(name)) reject(PLAYER_NAME_ERROR);
     const emblem = body.emblem;
     if (emblem !== undefined && !isProfileEmblem(emblem)) reject('Escolha um emblema válido.');
     if (me) {

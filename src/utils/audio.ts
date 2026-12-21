@@ -28,6 +28,26 @@ class AudioManager {
   private async getAudioContext(): Promise<AudioContext> {
     if (!this.audioContext) {
       this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+
+      const context = this.audioContext;
+      if (context.state === 'suspended') {
+        // A resume requested on mount can stay pending until a trusted gesture.
+        // Unlock during that gesture rather than making the player start a battle.
+        const unlock = (event: Event) => {
+          if (event.isTrusted && context.state === 'suspended') void context.resume().catch(() => {});
+        };
+        const stopListening = () => {
+          if (context.state === 'suspended') return;
+          window.removeEventListener('click', unlock, true);
+          window.removeEventListener('touchend', unlock, true);
+          window.removeEventListener('keydown', unlock, true);
+          context.removeEventListener('statechange', stopListening);
+        };
+        window.addEventListener('click', unlock, true);
+        window.addEventListener('touchend', unlock, true);
+        window.addEventListener('keydown', unlock, true);
+        context.addEventListener('statechange', stopListening);
+      }
       
       const masterGain = this.audioContext.createGain();
       masterGain.gain.value = this.masterVolume;

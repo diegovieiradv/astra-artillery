@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { test } from './known-pilot';
+import { expect } from '@playwright/test';
 
 test('volume do Astra aparece só ao abrir, muda e fecha depois', async ({ page }) => {
   test.setTimeout(120000);

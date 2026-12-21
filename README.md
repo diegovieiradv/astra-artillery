@@ -6,6 +6,7 @@ Jogo autoral de estratégia 2D por turnos, com visual cartoon e partidas no nave
 
 ## Como jogar
 
+- **Primeiro acesso:** digite seu nome e escolha um dos dez emblemas para liberar **Jogar**. A mesma identidade aparece na campanha e na sala online, mas não determina o herói. Seu primeiro acesso à sala liga esse perfil a um código de seis dígitos; editar nome ou emblema não muda o código.
 - **Campanha:** 24 fases com adversários originais e 6 batalhas contra chefes, com dez heróis jogáveis. As arenas mantêm os três obstáculos interativos; veja as marcas de cobertura frágil, cobertura resistente e superfície de ricochete. Os seis chefes revelam a área dos golpes especiais antes de atacar.
 - **Oficina e arsenal:** personalize seu herói e monte seu equipamento para as batalhas.
 - **Presets:** salve uma combinação de herói e projétil. Use **Equipar** e **Usar na campanha**; a seleção fica salva no navegador e não altera sua Oficina nem os duelos.
@@ -21,6 +22,8 @@ Jogo autoral de estratégia 2D por turnos, com visual cartoon e partidas no nave
 | Carregar e disparar | Segure e solte `Espaço` | Segure e solte o botão de disparo |
 | Usar habilidade | `Shift` | Botão de habilidade |
 | Usar apoio na campanha | `T` | Botão de apoio |
+
+A abertura tem uma trilha elétrica original, e cada uma das 30 arenas tem seu próprio arranjo. O navegador pode exigir um toque ou clique antes de permitir o áudio.
 
 No celular, navegue pelos menus em pé ou deitado. Na arena da campanha e dos modos locais, use a tela deitada para liberar os controles.
 

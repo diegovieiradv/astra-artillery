@@ -11,6 +11,7 @@ test('dois navegadores privados terminam um duelo e recebem créditos uma vez', 
     for (const [page, name] of [[one, 'Capitã Astra'], [two, 'Comandante Luna']] as const) {
       await page.goto('/online');
       await page.getByLabel('Nome de jogador').fill(name);
+      await page.getByText('Sol de Astra', { exact: true }).click();
       await page.getByRole('button', { name: 'Salvar perfil' }).click();
       await expect(page.getByLabel('Seu perfil online')).toContainText(name);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth + 1));
@@ -27,7 +28,7 @@ test('dois navegadores privados terminam um duelo e recebem créditos uma vez', 
     await expect(two.getByRole('img', { name: 'Arena dos dois heróis' })).toBeVisible();
     await two.reload();
     await expect(two.getByRole('img', { name: 'Arena dos dois heróis' })).toBeVisible();
-    await expect(two.getByLabel('Seu perfil online')).toContainText(`#${target}`);
+    await expect(two.getByLabel('Duelo privado')).toContainText(`#${target}`);
     const ended = async () => (await Promise.all([one, two].map((p) =>
       p.getByRole('heading', { name: /Vitória|Derrota|Empate/ }).count()))).some(Boolean);
     for (let turn = 0; turn < 20; turn++) {
@@ -75,8 +76,9 @@ test('dois navegadores privados terminam um duelo e recebem créditos uma vez', 
     await expect(two.getByRole('heading', { name: 'Derrota' })).toBeVisible();
     await two.getByRole('button', { name: 'Voltar ao lobby' }).click();
     await two.getByText('Partidas anteriores').click();
-    await expect(two.getByRole('button', { name: /Ver resultado contra/ })).toHaveCount(2);
-    await two.getByRole('button', { name: /Ver resultado contra/ }).last().click();
+    await expect(two.getByText('1 / 2', { exact: true })).toBeVisible();
+    await two.getByRole('button', { name: 'Próximo' }).click();
+    await two.getByRole('button', { name: /Ver resultado contra/ }).click();
     await expect(two.getByText(/Recompensa: \d+ créditos/)).toBeVisible();
     expect(await two.evaluate(() => {
       const { state } = JSON.parse(localStorage.getItem('astra-artillery-save')!);

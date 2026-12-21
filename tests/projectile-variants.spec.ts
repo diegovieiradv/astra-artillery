@@ -1,3 +1,4 @@
+import { useCanvasBrowser } from './canvas-browser';
 import { test, expect } from '@playwright/test';
 import { calculateTrajectory, getProjectilePhysicsConfig } from '../src/game/physics/Ballistics';
 import { CLUSTER_ARM_TIME, mayBounce, terrainMaterial } from '../src/game/physics/ProjectileVariants';
@@ -22,15 +23,11 @@ for (const variant of cases) test(`${variant.name}: ativa efeito físico real e 
   try {
     const page = await browser.newPage({ baseURL, serviceWorkers: 'block', reducedMotion: 'reduce',
       viewport: touch ? { width: 844, height: 390 } : { width: 1280, height: 740 }, hasTouch: touch, isMobile: touch });
+    await useCanvasBrowser(page);
     await page.addInitScript(projectile => {
       if (!localStorage.getItem('astra-artillery-loadouts')) localStorage.setItem('astra-artillery-loadouts',
         JSON.stringify([{ id:'qa', name:'Aventura QA', characterId:'kai', projectile, equipment:[], createdAt:'2026-12-20' }]));
       HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error('Windowed test'));
-      Object.defineProperty(navigator, 'getGamepads', { value: () => [] });
-      const get = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, name: string, ...rest: unknown[]) {
-        return /webgl/i.test(name) ? null : Reflect.apply(get, this, [name, ...rest]);
-      } as typeof get;
     }, variant.type);
     page.setDefaultTimeout(14_000);
     await page.goto('/loadouts');
@@ -131,11 +128,11 @@ for (const variant of cases) test(`${variant.name}: ativa efeito físico real e 
       const session = await page.context().newCDPSession(page);
       await session.send('Input.dispatchTouchEvent', { type: 'touchStart',
         touchPoints: [{ x: bounds!.x + bounds!.width / 2, y: bounds!.y + bounds!.height / 2 }] });
-      await page.waitForTimeout(44);
+      await page.waitForTimeout(70);
       await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     } else {
       await page.keyboard.down('Space');
-      await page.waitForTimeout(44);
+      await page.waitForTimeout(70);
       await page.keyboard.up('Space');
     }
     await expect.poll(() => page.evaluate(flag => (window as any).__variantFirstShot?.[flag], variant.flag),

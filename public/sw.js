@@ -1,5 +1,6 @@
-const CACHE_NAME = 'astra-artillery-v24';
+const CACHE_NAME = 'astra-artillery-v25';
 const ARENA_ART_REVISION = '5';
+const ARENA_MUSIC_REVISION = '2';
 const HEROES = ['kai', 'luna', 'torn', 'zephyr', 'pyra', 'bolt', 'mira', 'rook', 'nova', 'drax'];
 const BOSSES = ['verdant_guardian', 'crystal_titan', 'frost_wyrm', 'magma_lord', 'storm_sovereign', 'void_archon'];
 const BATTLE_BOSSES = BOSSES.map((id) => `boss_${id}`);
@@ -22,9 +23,9 @@ const ASSETS = [
   ...BOSSES.map((id) => `/audio/voices/${id}.mp3?voice=3`),
   ...[...HEROES, ...BATTLE_BOSSES, ...ENEMIES].map((id) => `/characters/battle/${id}.webp?v=2`),
   ...SOUNDS.map((id) => `/audio/${id}.mp3`),
-  '/audio/music/menu.mp3',
-  ...Array.from({ length: 24 }, (_, i) => `/audio/music/arena_${i + 1}.mp3`),
-  ...Array.from({ length: 6 }, (_, i) => `/audio/music/boss_${i + 1}.mp3`),
+  `/audio/music/menu.mp3?music=${ARENA_MUSIC_REVISION}`,
+  ...Array.from({ length: 24 }, (_, i) => `/audio/music/arena_${i + 1}.mp3?music=${ARENA_MUSIC_REVISION}`),
+  ...Array.from({ length: 6 }, (_, i) => `/audio/music/boss_${i + 1}.mp3?music=${ARENA_MUSIC_REVISION}`),
   ...Array.from({ length: 24 }, (_, index) => `/maps/arena_${index + 1}_bg.svg?art=${ARENA_ART_REVISION}`),
   ...Array.from({ length: 6 }, (_, index) => `/maps/boss_${index + 1}_bg.svg?art=${ARENA_ART_REVISION}`),
   ...['projectile', 'astra_orb', 'projectile_heavy', 'explosion', 'explosion_heavy', 'spark', 'smoke', 'leaf', 'star'].map((id) => `/effects/${id}.svg`),
